@@ -16,6 +16,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 
 import app.geuncut.dto.FlipsResponse;
+import app.geuncut.dto.Horizon;
 import app.geuncut.dto.PositionsResponse;
 import app.geuncut.dto.ScanRequest;
 import com.google.gson.Gson;
@@ -64,6 +65,7 @@ public class FlipsPanelRenderTest {
 			"{\"item_id\":1623,\"name\":\"Uncut diamond\",\"buy_price\":2512,\"target_sell_price\":2617," +
 			"\"quantity\":10000,\"total_profit\":530000,\"profit_per_item\":53,\"position_cost\":25120000," +
 			"\"roi\":2.1,\"roi_per_day\":0.7,\"entry_discount_pct\":4.0,\"strategy\":\"value\",\"members\":false," +
+			"\"horizon\":{\"recommended_days\":1,\"finish_by\":\"2026-12-04T15:45:00+00:00\"}," +
 			"\"demand_trend\":{\"direction\":\"steady\",\"ratio\":0.8}," +
 			"\"buy_fill\":{\"worst_case_hours\":0.23},\"sell_fill\":{\"worst_case_hours\":0.53}}," +
 			"{\"item_id\":383,\"name\":\"Marlin\",\"buy_price\":3522,\"target_sell_price\":3927," +
@@ -231,6 +233,56 @@ public class FlipsPanelRenderTest {
 		// Any profit / Any margin, which must reach the API as 0 rather than as unset.
 		assertEquals(Long.valueOf(0L), request.getMinProfit());
 		assertEquals(Double.valueOf(0.0), request.getMinRoi());
+	}
+
+	@Test
+	public void standardHidesTheRiskPicker() throws Exception {
+		Runnable noop = () -> {
+		};
+		IntConsumer noopItem = item -> {
+		};
+		FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), noopItem, noopArchive, noopArchive, noopArchive);
+		java.lang.reflect.Field rowField = FlipsPanel.class.getDeclaredField("riskRow");
+		rowField.setAccessible(true);
+		Component riskRow = (Component) rowField.get(panel);
+		assertTrue(riskRow.isVisible());
+
+		java.lang.reflect.Field pickerField = FlipsPanel.class.getDeclaredField("scanPicker");
+		pickerField.setAccessible(true);
+		Object scanPicker = pickerField.get(panel);
+		java.lang.reflect.Method select = FlatSelect.class.getDeclaredMethod("select", int.class);
+		select.setAccessible(true);
+		select.invoke(scanPicker, 0);
+
+		assertEquals("standard", panel.selectedScan());
+		assertTrue(!riskRow.isVisible());
+		// Still sent: the server needs it to apply Standard's fixed rule to signed-out players.
+		assertEquals(panel.selectedRisk(), panel.scanRequest().getRisk());
+
+		select.invoke(scanPicker, 1);
+		assertTrue(riskRow.isVisible());
+		assertEquals(panel.selectedRisk(), panel.scanRequest().getRisk());
+	}
+
+	@Test
+	public void holdAndSellByReadAsPlayersExpect() {
+		Horizon fastFill = new Gson().fromJson("{\"recommended_days\":0.125}", Horizon.class);
+		assertEquals(0.125, fastFill.getRecommendedDays(), 1e-9);
+		assertEquals("3h", FlipsPanel.holdText(0.125));
+		assertEquals("1d", FlipsPanel.holdText(0.99));
+		assertEquals("3d", FlipsPanel.holdText(3));
+		assertEquals("1.5d", FlipsPanel.holdText(1.5));
+
+		FlipsResponse response = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class);
+		String finishBy = response.getFlips().get(0).getHorizon().getFinishBy();
+		java.time.ZoneId ny = java.time.ZoneId.of("America/New_York");
+		java.time.Instant thursdayEvening = java.time.Instant.parse("2026-12-03T23:00:00Z");
+		assertEquals("10:45 AM tomorrow", FlipsPanel.sellByText(finishBy, ny, thursdayEvening));
+		assertEquals("10:45 AM", FlipsPanel.sellByText(finishBy, ny, java.time.Instant.parse("2026-12-04T13:00:00Z")));
+		assertEquals("10:45 AM yesterday", FlipsPanel.sellByText(finishBy, ny, java.time.Instant.parse("2026-12-05T13:00:00Z")));
+		assertEquals("Fri 10:45 AM", FlipsPanel.sellByText(finishBy, ny, java.time.Instant.parse("2026-12-01T13:00:00Z")));
+		assertNull(FlipsPanel.sellByText(null, ny, thursdayEvening));
+		assertNull(FlipsPanel.sellByText("not a time", ny, thursdayEvening));
 	}
 
 	@Test

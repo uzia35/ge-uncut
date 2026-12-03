@@ -19,11 +19,11 @@ public class ItemChartDataTest {
 		ItemHistory history = new ItemHistory(Collections.singletonList(
 				new Candle("2026-10-23T00:05:00", null, 100L, 101L)), null);
 		ItemChartData data = ItemChartData.from(history, Range.DAY);
-		assertEquals("22 Oct 2026 20:05 EDT (-04:00)",
+		assertEquals("22 Oct 2026 8:05 PM EDT (-04:00)",
 				ItemHistoryChart.hoverTime(Range.DAY, timestamp, ZoneId.of("America/New_York")));
-		assertEquals("23 Oct 2026 09:05 JST (+09:00)",
+		assertEquals("23 Oct 2026 9:05 AM JST (+09:00)",
 				ItemHistoryChart.hoverTime(Range.DAY, timestamp, ZoneId.of("Asia/Tokyo")));
-		assertEquals("23 Oct 2026 08:55 JST (+09:00)", ItemHistoryChart.hoverTime(Range.DAY,
+		assertEquals("23 Oct 2026 8:55 AM JST (+09:00)", ItemHistoryChart.hoverTime(Range.DAY,
 				instant("2026-10-22T23:55:00Z"), ZoneId.of("Asia/Tokyo")));
 		assertEquals(timestamp, data.getPoints().get(0).getTime());
 		assertEquals(86_400_000L, data.getEnd() - data.getStart());
@@ -34,10 +34,10 @@ public class ItemChartDataTest {
 		ZoneId zone = ZoneId.of("America/New_York");
 		long before = instant("2026-03-08T06:55:00Z");
 		long after = instant("2026-03-08T07:00:00Z");
-		assertEquals("01:55 EST", ItemHistoryChart.axisTime(Range.DAY, before, zone));
-		assertEquals("03:00 EDT", ItemHistoryChart.axisTime(Range.DAY, after, zone));
-		assertEquals("08 Mar 2026 01:55 EST (-05:00)", ItemHistoryChart.hoverTime(Range.DAY, before, zone));
-		assertEquals("08 Mar 2026 03:00 EDT (-04:00)", ItemHistoryChart.hoverTime(Range.DAY, after, zone));
+		assertEquals("1:55 AM EST", ItemHistoryChart.axisTime(Range.DAY, before, zone));
+		assertEquals("3:00 AM EDT", ItemHistoryChart.axisTime(Range.DAY, after, zone));
+		assertEquals("08 Mar 2026 1:55 AM EST (-05:00)", ItemHistoryChart.hoverTime(Range.DAY, before, zone));
+		assertEquals("08 Mar 2026 3:00 AM EDT (-04:00)", ItemHistoryChart.hoverTime(Range.DAY, after, zone));
 	}
 
 	@Test
@@ -45,16 +45,16 @@ public class ItemChartDataTest {
 		ZoneId zone = ZoneId.of("America/New_York");
 		long first = instant("2026-11-01T05:30:00Z");
 		long second = instant("2026-11-01T06:30:00Z");
-		assertEquals("01:30 EDT", ItemHistoryChart.axisTime(Range.DAY, first, zone));
-		assertEquals("01:30 EST", ItemHistoryChart.axisTime(Range.DAY, second, zone));
-		assertEquals("01 Nov 2026 01:30 EDT (-04:00)", ItemHistoryChart.hoverTime(Range.DAY, first, zone));
-		assertEquals("01 Nov 2026 01:30 EST (-05:00)", ItemHistoryChart.hoverTime(Range.DAY, second, zone));
+		assertEquals("1:30 AM EDT", ItemHistoryChart.axisTime(Range.DAY, first, zone));
+		assertEquals("1:30 AM EST", ItemHistoryChart.axisTime(Range.DAY, second, zone));
+		assertEquals("01 Nov 2026 1:30 AM EDT (-04:00)", ItemHistoryChart.hoverTime(Range.DAY, first, zone));
+		assertEquals("01 Nov 2026 1:30 AM EST (-05:00)", ItemHistoryChart.hoverTime(Range.DAY, second, zone));
 	}
 
 	@Test
 	public void fractionalOffsetsAreShownWithoutRounding() {
 		String label = ItemHistoryChart.hoverTime(Range.DAY, instant("2026-10-23T00:05:00Z"), ZoneId.of("Asia/Kathmandu"));
-		assertTrue(label.startsWith("23 Oct 2026 05:50 "));
+		assertTrue(label.startsWith("23 Oct 2026 5:50 AM "));
 		assertTrue(label.endsWith("(+05:45)"));
 	}
 
