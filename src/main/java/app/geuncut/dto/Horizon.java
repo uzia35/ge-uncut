@@ -5,7 +5,7 @@ import lombok.Value;
 
 @Value
 public class Horizon {
-	/** Days, possibly a fraction: a Fast Fill scalp holds for hours, not whole days. */
+	/** Days. Read as a decimal so the server can later send hours (0.125); it sends whole days while 1.6.0 is in use. */
 	@SerializedName("recommended_days")
 	private final double recommendedDays;
 

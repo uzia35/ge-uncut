@@ -120,6 +120,7 @@ public class FlipsPanel extends PluginPanel {
 			new String[] { "standard", "fast", "value" }, 2);
 	private final FlatSelect riskPicker = new FlatSelect(new String[] { "Conservative", "Balanced", "Aggressive" }, 1);
 	// Standard has one fixed entry rule, so its risk row is hidden rather than left as a knob that does nothing.
+	// The risk is still sent: the server applies that fixed rule to signed-out players only when one is.
 	private JPanel riskRow;
 	private Component riskGap;
 	private static final String[] CAPITAL_PRESET_LABELS = { "1M gp", "10M gp", "50M gp", "100M gp" };
@@ -541,7 +542,7 @@ public class FlipsPanel extends PluginPanel {
 	public ScanRequest scanRequest() {
 		return ScanRequest.builder()
 				.scanType(selectedScan())
-				.risk(riskApplies() ? selectedRisk() : null)
+				.risk(selectedRisk())
 				.capital(selectedCapital())
 				.minProfit(selectedMinProfit())
 				.minRoi(selectedMinRoi())
@@ -1499,7 +1500,7 @@ public class FlipsPanel extends PluginPanel {
 		addLeft(card, labeledValue("Time to sell", fillTime(flip.getSellFill())));
 		if (flip.getHorizon() != null) {
 			card.add(Box.createVerticalStrut(3));
-			String sellBy = sellByText(flip.getHorizon().getFinishBy(), java.time.ZoneId.systemDefault());
+			String sellBy = sellByText(flip.getHorizon().getFinishBy(), java.time.ZoneId.systemDefault(), Instant.now());
 			addLeft(card, sellBy != null
 					? labeledValue("Sell by", sellBy)
 					: labeledValue("Hold up to", holdText(flip.getHorizon().getRecommendedDays())));
@@ -1521,23 +1522,39 @@ public class FlipsPanel extends PluginPanel {
 		if (days <= 0) {
 			return "-";
 		}
-		if (days < 1) {
-			return Math.max(1, Math.round(days * 24)) + "h";
+		long hours = Math.round(days * 24);
+		if (hours < 24) {
+			return Math.max(1, hours) + "h";
 		}
-		return trimNum(Math.round(days * 10) / 10.0) + "d";
+		return trimNum(days) + "d";
 	}
 
-	/** The sell deadline in the player's own clock, 12-hour: "Thu 3:45 PM". Null when absent or unreadable. */
-	static String sellByText(String finishBy, java.time.ZoneId zone) {
+	/**
+	 * The sell deadline in the player's own clock, 12-hour, worded like the website: "3:45 PM" today,
+	 * "3:45 PM tomorrow", "3:45 PM yesterday", "Tue 3:45 PM" further out. Null when absent or unreadable.
+	 */
+	static String sellByText(String finishBy, java.time.ZoneId zone, Instant now) {
 		if (finishBy == null || finishBy.isEmpty()) {
 			return null;
 		}
+		java.time.ZonedDateTime at;
 		try {
-			return java.time.OffsetDateTime.parse(finishBy).atZoneSameInstant(zone)
-					.format(java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a", java.util.Locale.ENGLISH));
+			at = java.time.OffsetDateTime.parse(finishBy).atZoneSameInstant(zone);
 		} catch (java.time.format.DateTimeParseException e) {
 			return null;
 		}
+		String time = at.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH));
+		long shift = java.time.temporal.ChronoUnit.DAYS.between(now.atZone(zone).toLocalDate(), at.toLocalDate());
+		if (shift == 0) {
+			return time;
+		}
+		if (shift == 1) {
+			return time + " tomorrow";
+		}
+		if (shift == -1) {
+			return time + " yesterday";
+		}
+		return at.format(java.time.format.DateTimeFormatter.ofPattern("EEE", java.util.Locale.ENGLISH)) + " " + time;
 	}
 
 	private JPanel labeledValue(String label, String value) {
