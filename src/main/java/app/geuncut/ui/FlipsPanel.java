@@ -119,6 +119,9 @@ public class FlipsPanel extends PluginPanel {
 			new String[] { "Standard", "Fast Fill", "High Volume" },
 			new String[] { "standard", "fast", "value" }, 2);
 	private final FlatSelect riskPicker = new FlatSelect(new String[] { "Conservative", "Balanced", "Aggressive" }, 1);
+	// Standard has one fixed entry rule, so its risk row is hidden rather than left as a knob that does nothing.
+	private JPanel riskRow;
+	private Component riskGap;
 	private static final String[] CAPITAL_PRESET_LABELS = { "1M gp", "10M gp", "50M gp", "100M gp" };
 	private static final String[] CAPITAL_PRESET_VALUES = { "1000000", "10000000", "50000000", "100000000" };
 
@@ -239,7 +242,10 @@ public class FlipsPanel extends PluginPanel {
 				onLink.run();
 			}
 		});
-		scanPicker.setOnChange(onRefresh);
+		scanPicker.setOnChange(() -> {
+			syncRiskVisible();
+			onRefresh.run();
+		});
 		riskPicker.setOnChange(onRefresh);
 		capitalPicker.setOnChange(() -> {
 			capitalTouched = true;
@@ -369,7 +375,7 @@ public class FlipsPanel extends PluginPanel {
 		JLabel status = refreshStatus(tab);
 		status.setForeground(Theme.MUTED);
 		status.setText("Updated " + java.time.LocalTime.now()
-				.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
+				.format(java.time.format.DateTimeFormatter.ofPattern("h:mm:ss a", java.util.Locale.ENGLISH)));
 	}
 
 	public void markRefreshFailed(String tab) {
@@ -535,7 +541,7 @@ public class FlipsPanel extends PluginPanel {
 	public ScanRequest scanRequest() {
 		return ScanRequest.builder()
 				.scanType(selectedScan())
-				.risk(selectedRisk())
+				.risk(riskApplies() ? selectedRisk() : null)
 				.capital(selectedCapital())
 				.minProfit(selectedMinProfit())
 				.minRoi(selectedMinRoi())
@@ -1182,10 +1188,13 @@ public class FlipsPanel extends PluginPanel {
 				"Which scan to run. Standard holds out for more profit per flip, Fast Fill keeps "
 						+ "your gold moving, High Volume stacks small margins on items that trade nonstop."));
 		pickers.add(Box.createVerticalStrut(7));
-		pickers.add(withHelp(riskPicker,
+		riskRow = withHelp(riskPicker,
 				"Conviction against coverage. Conservative shows fewer, stronger setups; "
-						+ "Aggressive puts more on the board, weaker ones included."));
-		pickers.add(Box.createVerticalStrut(7));
+						+ "Aggressive puts more on the board, weaker ones included.");
+		pickers.add(riskRow);
+		riskGap = Box.createVerticalStrut(7);
+		pickers.add(riskGap);
+		syncRiskVisible();
 		pickers.add(withHelp(capitalPicker,
 				"The gold each suggestion is sized to. Quantity, capital in and profit all scale "
 						+ "with it, capped by the item's buy limit."));
@@ -1208,6 +1217,19 @@ public class FlipsPanel extends PluginPanel {
 				"Also offer this far above and below our price, so you can take a faster fill "
 						+ "or hold out for a better one."));
 		return pickers;
+	}
+
+	private boolean riskApplies() {
+		return !"standard".equals(selectedScan());
+	}
+
+	private void syncRiskVisible() {
+		if (riskRow == null) {
+			return;
+		}
+		boolean show = riskApplies();
+		riskRow.setVisible(show);
+		riskGap.setVisible(show);
 	}
 
 	private void syncOfferPercentEnabled() {
@@ -1477,7 +1499,10 @@ public class FlipsPanel extends PluginPanel {
 		addLeft(card, labeledValue("Time to sell", fillTime(flip.getSellFill())));
 		if (flip.getHorizon() != null) {
 			card.add(Box.createVerticalStrut(3));
-			addLeft(card, labeledValue("Hold up to", flip.getHorizon().getRecommendedDays() + "d"));
+			String sellBy = sellByText(flip.getHorizon().getFinishBy(), java.time.ZoneId.systemDefault());
+			addLeft(card, sellBy != null
+					? labeledValue("Sell by", sellBy)
+					: labeledValue("Hold up to", holdText(flip.getHorizon().getRecommendedDays())));
 		}
 
 		clickable(card, flip.getItemId());
@@ -1489,6 +1514,30 @@ public class FlipsPanel extends PluginPanel {
 				() -> onOpenItem.accept(flip.getItemId())), BorderLayout.EAST);
 		card.add(actions);
 		return card;
+	}
+
+	/** A hold under a day reads in hours ("3h"), longer ones in days ("2d", "1.5d"). */
+	static String holdText(double days) {
+		if (days <= 0) {
+			return "-";
+		}
+		if (days < 1) {
+			return Math.max(1, Math.round(days * 24)) + "h";
+		}
+		return trimNum(Math.round(days * 10) / 10.0) + "d";
+	}
+
+	/** The sell deadline in the player's own clock, 12-hour: "Thu 3:45 PM". Null when absent or unreadable. */
+	static String sellByText(String finishBy, java.time.ZoneId zone) {
+		if (finishBy == null || finishBy.isEmpty()) {
+			return null;
+		}
+		try {
+			return java.time.OffsetDateTime.parse(finishBy).atZoneSameInstant(zone)
+					.format(java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a", java.util.Locale.ENGLISH));
+		} catch (java.time.format.DateTimeParseException e) {
+			return null;
+		}
 	}
 
 	private JPanel labeledValue(String label, String value) {

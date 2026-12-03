@@ -311,7 +311,7 @@ final class ItemHistoryChart {
 	}
 	/** Format only: never alter API instants, range windows, or stored date-only buckets. */
 	static String axisTime(Range range, long timestamp, ZoneId localZone) {
-		String pattern = range.intraday ? "HH:mm z" : range == Range.YEAR ? "MMM yy" : "dd MMM";
+		String pattern = range.intraday ? "h:mm a z" : range == Range.YEAR ? "MMM yy" : "dd MMM";
 		return format(pattern, range.intraday ? localZone : ZoneOffset.UTC).format(Instant.ofEpochMilli(timestamp));
 	}
 
@@ -321,7 +321,7 @@ final class ItemHistoryChart {
 			return format("dd MMM yyyy", ZoneOffset.UTC).format(instant);
 		}
 		// The offset distinguishes the repeated local hour during the autumn DST transition.
-		return format("dd MMM yyyy HH:mm z", localZone).format(instant)
+		return format("dd MMM yyyy h:mm a z", localZone).format(instant)
 				+ " (" + format("xxx", localZone).format(instant) + ")";
 	}
 

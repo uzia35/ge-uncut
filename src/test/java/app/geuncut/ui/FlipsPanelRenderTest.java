@@ -64,6 +64,7 @@ public class FlipsPanelRenderTest {
 			"{\"item_id\":1623,\"name\":\"Uncut diamond\",\"buy_price\":2512,\"target_sell_price\":2617," +
 			"\"quantity\":10000,\"total_profit\":530000,\"profit_per_item\":53,\"position_cost\":25120000," +
 			"\"roi\":2.1,\"roi_per_day\":0.7,\"entry_discount_pct\":4.0,\"strategy\":\"value\",\"members\":false," +
+			"\"horizon\":{\"recommended_days\":0.125,\"finish_by\":\"2026-12-04T15:45:00+00:00\"}," +
 			"\"demand_trend\":{\"direction\":\"steady\",\"ratio\":0.8}," +
 			"\"buy_fill\":{\"worst_case_hours\":0.23},\"sell_fill\":{\"worst_case_hours\":0.53}}," +
 			"{\"item_id\":383,\"name\":\"Marlin\",\"buy_price\":3522,\"target_sell_price\":3927," +
@@ -231,6 +232,47 @@ public class FlipsPanelRenderTest {
 		// Any profit / Any margin, which must reach the API as 0 rather than as unset.
 		assertEquals(Long.valueOf(0L), request.getMinProfit());
 		assertEquals(Double.valueOf(0.0), request.getMinRoi());
+	}
+
+	@Test
+	public void standardHidesTheRiskPickerAndSendsNoRisk() throws Exception {
+		Runnable noop = () -> {
+		};
+		IntConsumer noopItem = item -> {
+		};
+		FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), noopItem, noopArchive, noopArchive, noopArchive);
+		java.lang.reflect.Field rowField = FlipsPanel.class.getDeclaredField("riskRow");
+		rowField.setAccessible(true);
+		Component riskRow = (Component) rowField.get(panel);
+		assertTrue(riskRow.isVisible());
+
+		java.lang.reflect.Field pickerField = FlipsPanel.class.getDeclaredField("scanPicker");
+		pickerField.setAccessible(true);
+		Object scanPicker = pickerField.get(panel);
+		java.lang.reflect.Method select = FlatSelect.class.getDeclaredMethod("select", int.class);
+		select.setAccessible(true);
+		select.invoke(scanPicker, 0);
+
+		assertEquals("standard", panel.selectedScan());
+		assertTrue(!riskRow.isVisible());
+		assertNull(panel.scanRequest().getRisk());
+
+		select.invoke(scanPicker, 1);
+		assertTrue(riskRow.isVisible());
+		assertEquals(panel.selectedRisk(), panel.scanRequest().getRisk());
+	}
+
+	@Test
+	public void holdAndSellByReadAsPlayersExpect() {
+		FlipsResponse response = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class);
+		assertEquals(0.125, response.getFlips().get(0).getHorizon().getRecommendedDays(), 1e-9);
+		assertEquals("3h", FlipsPanel.holdText(0.125));
+		assertEquals("3d", FlipsPanel.holdText(3));
+		assertEquals("1.5d", FlipsPanel.holdText(1.5));
+		assertEquals("Fri 10:45 AM", FlipsPanel.sellByText(
+				response.getFlips().get(0).getHorizon().getFinishBy(), java.time.ZoneId.of("America/New_York")));
+		assertNull(FlipsPanel.sellByText(null, java.time.ZoneId.of("UTC")));
+		assertNull(FlipsPanel.sellByText("not a time", java.time.ZoneId.of("UTC")));
 	}
 
 	@Test
