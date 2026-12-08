@@ -319,9 +319,9 @@ public class FlipsPanelRenderTest {
 		assertNotNull(findLabel(panel, "Uncut diamond"));
 		assertNotNull(findLabel(panel, "Diamond"));
 		assertNotNull(findLabel(panel, "Restore"));
-		assertNotNull(findLabel(panel, "1 at 2,633"));
-		assertNotNull("a flip's sold row reads quantity at price", findLabel(panel, "10 at 1,100"));
-		assertNotNull(findLabel(panel, "8 at 1,640"));
+		assertNotNull(findLabel(panel, "2,633"));
+		assertNotNull("a flip's sold row is the quantity, then its price per item", findLabel(panel, "1,100"));
+		assertNotNull(findLabel(panel, "1,640"));
 		assertNotNull(findLabel(panel, "+2k"));
 		assertNotNull(findLabel(panel, "−52"));
 		assertNotNull(findLabel(panel, "Tax paid"));
@@ -370,9 +370,9 @@ public class FlipsPanelRenderTest {
 		PositionsResponse positions = new Gson().fromJson("{\"summary\":{\"total_realized\":18800000,"
 				+ "\"today_realized\":638000,\"open_unrealized\":412000,\"flips\":57,\"win_rate\":81.4,\"avg_roi\":4.2},"
 				+ "\"positions\":[{\"id\":42,\"item_id\":22124,\"item_name\":\"Superior dragon bones\","
-				+ "\"quantity\":1097,\"buy_price\":20065,\"sold_qty\":400,\"sold_avg_price\":21010,"
-				+ "\"realized_profit\":210000,\"unrealized_profit\":506000,\"phase\":\"sell\",\"target_sell_price\":21500,"
-				+ "\"alert_price\":21200,\"horizon_days\":3,\"opened_at\":\"2026-07-17T12:00:00\"}]}", PositionsResponse.class);
+				+ "\"account_hash\":\"mine\",\"quantity\":1097,\"buy_price\":20065,\"sold_qty\":400,\"sold_avg_price\":21010,"
+				+ "\"realized_profit\":210000,\"target_sell_price\":21500,\"opened_at\":\"2026-07-17T12:00:00\"}]}", PositionsResponse.class);
+		panel.setLoggedInAccount("mine");
 		panel.showActiveFlips(positions);
 		java.util.Map<Integer, String> names = new java.util.HashMap<>();
 		names.put(536, "Dragon bones");
@@ -394,7 +394,7 @@ public class FlipsPanelRenderTest {
 
 		// Buy offer: the average actually paid, and the coins spent.
 		assertNotNull(findLabel(panel, "2,550 of 7,500"));
-		assertNotNull(findLabel(panel, "3,058"));
+		assertNotNull("average paid rounds half up", findLabel(panel, "3,059"));
 		assertNotNull(findLabel(panel, "7.8M"));
 		// Sell offer: the open position it works off, its own fills and the realized profit.
 		assertNotNull(findLabel(panel, "1,097"));
@@ -402,7 +402,8 @@ public class FlipsPanelRenderTest {
 		assertNotNull(findLabel(panel, "500 of 1,097"));
 		assertNotNull(findLabel(panel, "21,000"));
 		assertNotNull(findLabel(panel, "Made so far, after tax"));
-		assertNotNull(findLabel(panel, "+210k"));
+		assertNotNull("made so far is this offer's own fills after tax, not the booked profit", findLabel(panel, "+258k"));
+		assertNotNull(findLabel(panel, "Not a flip"));
 		// An offer with nothing filled yet has no price per item to show.
 		assertNotNull(findLabel(panel, "0 of 100"));
 		assertNotNull(findLabel(panel, "—"));
@@ -434,8 +435,9 @@ public class FlipsPanelRenderTest {
 	@Test
 	public void aSellOfferWithoutBookedSalesWorksOutProfitFromItsOwnFills() {
 		FlipsPanel panel = newPanel();
+		panel.setLoggedInAccount("mine");
 		panel.showActiveFlips(new Gson().fromJson("{\"positions\":[{\"id\":1,\"item_id\":22124,\"item_name\":\"Superior dragon bones\","
-				+ "\"quantity\":1097,\"buy_price\":20065}]}", PositionsResponse.class));
+				+ "\"account_hash\":\"mine\",\"quantity\":1097,\"buy_price\":20065}]}", PositionsResponse.class));
 		panel.showOffers(java.util.Collections.singletonList(
 				offer(0, 22124, "sell", "selling", 500, 1097, 21500, 10_500_000)),
 				java.util.Collections.singletonMap(22124, "Superior dragon bones"));
@@ -458,6 +460,169 @@ public class FlipsPanelRenderTest {
 				java.util.Collections.singletonMap(22124, "X"));
 		assertNull(findLabel(panel, "Made so far, after tax"));
 		assertNull(findLabel(panel, "20,065"));
+	}
+
+	private static PositionsResponse positionsFor(String... idsAndAccounts) {
+		StringBuilder json = new StringBuilder("{\"positions\":[");
+		for (int i = 0; i < idsAndAccounts.length; i += 2) {
+			json.append(i > 0 ? "," : "").append("{\"id\":").append(idsAndAccounts[i])
+					.append(",\"item_id\":22124,\"item_name\":\"X\",")
+					.append(idsAndAccounts[i + 1] == null ? "" : "\"account_hash\":\"" + idsAndAccounts[i + 1] + "\",")
+					.append("\"quantity\":1097,\"buy_price\":20065}");
+		}
+		return new Gson().fromJson(json.append("]}").toString(), PositionsResponse.class);
+	}
+
+	private static void sellSlot(FlipsPanel panel) {
+		panel.showOffers(java.util.Collections.singletonList(
+				offer(0, 22124, "sell", "selling", 500, 1097, 21500, 10_500_000)),
+				java.util.Collections.singletonMap(22124, "X"));
+	}
+
+	@Test
+	public void noPositionRowsWhenLoggedOutOrTheAccountIsUnknown() {
+		FlipsPanel panel = newPanel();
+		panel.showActiveFlips(positionsFor("1", "mine"));
+		sellSlot(panel);
+		assertNull("logged out: nothing can be matched", findLabel(panel, "20,065"));
+		assertNull(findLabel(panel, "Not a flip"));
+
+		panel.setLoggedInAccount("mine");
+		assertNotNull(findLabel(panel, "20,065"));
+
+		panel.showActiveFlips(positionsFor("1", null));
+		assertNull("a position with no account hash is not matched", findLabel(panel, "20,065"));
+	}
+
+	@Test
+	public void twoPositionsInTheSameItemMatchNeither() {
+		FlipsPanel panel = newPanel();
+		panel.setLoggedInAccount("mine");
+		panel.showActiveFlips(positionsFor("1", "mine", "2", "mine"));
+		sellSlot(panel);
+		assertNull(findLabel(panel, "20,065"));
+		assertNull(findLabel(panel, "Made so far, after tax"));
+		assertNull(findLabel(panel, "Not a flip"));
+		assertNotNull(findLabel(panel, "500 of 1,097"));
+	}
+
+	@Test
+	public void notFlipOnAMatchedSlotCardCallsBackWithThePositionId() {
+		long[] captured = { -1 };
+		FlipsPanel panel = new FlipsPanel(() -> {
+		}, () -> {
+		}, () -> {
+		}, () -> {
+		}, () -> {
+		}, stubIcons(), item -> {
+		}, id -> captured[0] = id, noopArchive, noopArchive);
+		panel.setLoggedInAccount("mine");
+		panel.showActiveFlips(positionsFor("77", "mine"));
+		sellSlot(panel);
+		JLabel notFlip = findLabel(panel, "Not a flip");
+		assertNotNull(notFlip);
+		click(notFlip);
+		assertEquals(77L, captured[0]);
+		assertNotNull("the same ? tip as History", helpChipFor(panel, "profit and win rate"));
+	}
+
+	private static boolean effectivelyVisible(Component component) {
+		for (Component c = component; c != null; c = c.getParent()) {
+			if (!c.isVisible()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	@Test
+	public void unlinkedMyFlipsOffersTheLinkPromptAndTheCode() throws Exception {
+		FlipsPanel panel = newPanel();
+		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), false);
+		panel.selectTab("flips");
+		JLabel prompt = findLabelContaining(panel, "Link your account to track your flips");
+		assertNotNull(prompt);
+		assertTrue(effectivelyVisible(prompt));
+		assertTrue("the zero summary is hidden while unlinked", !effectivelyVisible(findLabel(panel, "Made today")));
+		write(paint(panel), "panel-my-flips-unlinked.png");
+
+		panel.showLinkCode("ABCD-1234");
+		assertTrue(effectivelyVisible(prompt));
+		assertTrue(prompt.getText().contains("ABCD-1234"));
+		assertNotNull(findButton(panel, "Open geuncut.app/link"));
+
+		panel.showLinkPrompt();
+		assertTrue(prompt.getText().contains("Link your account to track your flips"));
+		assertTrue(effectivelyVisible(prompt));
+
+		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
+		assertTrue("linking hides the prompt", !effectivelyVisible(prompt));
+		assertTrue(effectivelyVisible(findLabel(panel, "Made today")));
+	}
+
+	@Test
+	public void linkButtonOnMyFlipsRunsTheLinkAction() {
+		int[] links = { 0 };
+		FlipsPanel panel = new FlipsPanel(() -> {
+		}, () -> links[0]++, () -> {
+		}, () -> {
+		}, () -> {
+		}, stubIcons(), item -> {
+		}, noopArchive, noopArchive, noopArchive);
+		panel.showLinkPrompt();
+		AbstractButton button = findButton(panel, "Link account");
+		assertNotNull(button);
+		java.util.List<AbstractButton> all = new java.util.ArrayList<>();
+		collectButtons(panel, "Link account", all);
+		for (AbstractButton b : all) {
+			b.doClick();
+		}
+		assertEquals("both the Finder and My Flips buttons run it", 2, links[0]);
+	}
+
+	private static void collectButtons(Component component, String text, java.util.List<AbstractButton> out) {
+		if (component instanceof AbstractButton && text.equals(((AbstractButton) component).getText())) {
+			out.add((AbstractButton) component);
+		}
+		if (component instanceof Container) {
+			for (Component child : ((Container) component).getComponents()) {
+				collectButtons(child, text, out);
+			}
+		}
+	}
+
+	private static JLabel findLabelContaining(Component component, String part) {
+		if (component instanceof JLabel && ((JLabel) component).getText() != null
+				&& ((JLabel) component).getText().contains(part)) {
+			return (JLabel) component;
+		}
+		if (component instanceof Container) {
+			for (Component child : ((Container) component).getComponents()) {
+				JLabel found = findLabelContaining(child, part);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void historyKeepsHugeNumbersOnTheirOwnRows() throws Exception {
+		FlipsPanel panel = newPanel();
+		panel.showHistory(new Gson().fromJson("{\"completed\":[{\"id\":5,\"item_id\":22124,"
+				+ "\"item_name\":\"Harmony island teleport (tablet)\",\"quantity\":2147483647,\"buy_price\":2147483647,"
+				+ "\"sold_qty\":2147483647,\"sold_avg_price\":2147483647,\"realized_profit\":-9000000000,"
+				+ "\"tax_paid\":5000000,\"closed_at\":\"2026-12-08T10:00:00\"}]}", PositionsResponse.class));
+		panel.selectTab("history");
+		write(paint(panel), "panel-history-huge.png");
+		java.util.List<String> texts = new java.util.ArrayList<>();
+		collectAllLabelTexts(panel, texts);
+		assertEquals(4, texts.stream().filter("2,147,483,647"::equals).count());
+		assertEquals(2, texts.stream().filter("Price per item"::equals).count());
+		JLabel name = findLabel(panel, "Harmony island teleport (tablet)");
+		assertNotNull(name);
+		assertEquals("Harmony island teleport (tablet)", name.getToolTipText());
 	}
 
 	@Test

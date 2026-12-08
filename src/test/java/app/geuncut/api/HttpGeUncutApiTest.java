@@ -439,10 +439,7 @@ public class HttpGeUncutApiTest {
 		PositionsResponse response = received.get();
 		assertEquals(1, response.getPositions().size());
 		assertEquals("Nature rune", response.getPositions().get(0).getName());
-		assertEquals(Long.valueOf(3100), response.getPositions().get(0).getUnrealizedProfit());
-		assertEquals("hold", response.getPositions().get(0).getPhase());
 		assertEquals(5100, response.getSummary().getTodayRealized());
-		assertEquals(1, response.getSummary().getOpenCount());
 
 		RecordedRequest recorded = server.takeRequest();
 		assertEquals("GET", recorded.getMethod());

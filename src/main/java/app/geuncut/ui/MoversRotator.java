@@ -75,6 +75,14 @@ class MoversRotator extends JComponent {
 			}
 		});
 		timer = new Timer(TICK_MS, event -> tick());
+		setToolTipText("");
+	}
+
+	/** The full item name of the row under the pointer, for names the row has to cut. */
+	@Override
+	public String getToolTipText(MouseEvent event) {
+		int index = page * PAGE + event.getY() / ROW_HEIGHT;
+		return index >= 0 && index < rows.size() ? rows.get(index).name : null;
 	}
 
 	void setEntries(List<MoverEntry> next) {
@@ -217,9 +225,17 @@ class MoversRotator extends JComponent {
 			g2.setColor(pctColor);
 			int pctX = getWidth() - pctMetrics.stringWidth(row.pct);
 			g2.drawString(row.pct, pctX, rowY + ROW_HEIGHT / 2 + 4);
-			g2.setFont(Theme.BODY);
+			int nameWidth = pctX - NAME_GAP - TEXT_X;
+			Font nameFont = Theme.BODY;
+			FontMetrics fitted = nameMetrics;
+			for (float size = nameFont.getSize2D(); size > 10.5f && fitted.stringWidth(row.name) > nameWidth;) {
+				size -= 0.5f;
+				nameFont = Theme.BODY.deriveFont(size);
+				fitted = g2.getFontMetrics(nameFont);
+			}
+			g2.setFont(nameFont);
 			g2.setColor(Theme.INK);
-			g2.drawString(truncate(row.name, nameMetrics, pctX - NAME_GAP - TEXT_X), TEXT_X, line1);
+			g2.drawString(truncate(row.name, fitted, nameWidth), TEXT_X, line1);
 			if (row.detail != null) {
 				g2.setFont(Theme.SMALL);
 				g2.setColor(Theme.FAINT);

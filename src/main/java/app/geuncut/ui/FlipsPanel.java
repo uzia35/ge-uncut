@@ -97,6 +97,11 @@ public class FlipsPanel extends PluginPanel {
 	private final JLabel flipsUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private final JLabel historyUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private JPanel flipsRefreshRow;
+	private JPanel flipsSummary;
+	private final JPanel flipsLinkBox = new JPanel();
+	private final JLabel flipsPrompt = new JLabel("", SwingConstants.CENTER);
+	private final JButton flipsLinkButton = styledButton("Link account");
+	private static final String FLIPS_LINK_TEXT = "Link your account to track your flips";
 
 	private final JPanel content = new JPanel(new CardLayout());
 	private final Map<String, JLabel> tabButtons = new LinkedHashMap<>();
@@ -233,6 +238,7 @@ public class FlipsPanel extends PluginPanel {
 		column.add(content);
 
 		upsell.addActionListener(event -> onLink.run());
+		flipsLinkButton.addActionListener(event -> onLink.run());
 		linkButton.addActionListener(event -> onLink.run());
 		unlinkLink.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		unlinkLink.setVisible(false);
@@ -493,7 +499,23 @@ public class FlipsPanel extends PluginPanel {
 		flipsRefreshRow = refreshRow("flips", flipsUpdated);
 		pane.add(flipsRefreshRow);
 		pane.add(strut(6));
-		pane.add(buildSummary());
+		flipsSummary = buildSummary();
+		pane.add(flipsSummary);
+		flipsLinkBox.setLayout(new BoxLayout(flipsLinkBox, BoxLayout.Y_AXIS));
+		flipsLinkBox.setOpaque(false);
+		flipsLinkBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+		flipsPrompt.setForeground(Theme.MUTED);
+		flipsPrompt.setFont(Theme.SMALL);
+		flipsPrompt.setAlignmentX(Component.LEFT_ALIGNMENT);
+		flipsLinkButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+		flipsLinkButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+		flipsLinkButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		flipsLinkBox.add(flipsPrompt);
+		flipsLinkBox.add(strut(8));
+		flipsLinkBox.add(flipsLinkButton);
+		flipsLinkBox.add(strut(4));
+		showFlipsPrompt(FLIPS_LINK_TEXT, "Link account");
+		pane.add(flipsLinkBox);
 		pane.add(strut(14));
 
 		offersSection.setLayout(new BorderLayout());
@@ -698,6 +720,8 @@ public class FlipsPanel extends PluginPanel {
 		unlinkLink.setVisible(linked);
 		linkLink.setVisible(!linked);
 		webHint.setVisible(linked);
+		flipsSummary.setVisible(linked);
+		flipsLinkBox.setVisible(!linked);
 		JLabel historyTab = tabButtons.get("history");
 		if (historyTab != null) {
 			historyTab.setVisible(linked);
@@ -724,7 +748,6 @@ public class FlipsPanel extends PluginPanel {
 		} else {
 			offerAgeTimer.stop();
 		}
-		renderOffers();
 	}
 
 	private void renderOffers() {
@@ -768,14 +791,24 @@ public class FlipsPanel extends PluginPanel {
 		renderOffers();
 	}
 
-	/** The open position this sell offer is working off: same item, same account. */
+	/**
+	 * The open position this sell offer is working off: same item, same logged-in account, and only when
+	 * exactly one fits. Anything less certain shows no position rather than the wrong one.
+	 */
 	private Position positionFor(GeOffer offer) {
+		if (loggedInAccount == null) {
+			return null;
+		}
+		Position match = null;
 		for (Position position : lastPositions) {
-			if (position.getItemId() == offer.getItemId() && inScope(position.getAccountHash())) {
-				return position;
+			if (position.getItemId() == offer.getItemId() && loggedInAccount.equals(position.getAccountHash())) {
+				if (match != null) {
+					return null;
+				}
+				match = position;
 			}
 		}
-		return null;
+		return match;
 	}
 
 	public void showHistory(PositionsResponse response) {
@@ -1023,6 +1056,7 @@ public class FlipsPanel extends PluginPanel {
 	public void showFlips(List<Flip> flips, boolean linked) {
 		lastFlips = flips != null ? flips : Collections.emptyList();
 		promptShowing = false;
+		showFlipsPrompt(FLIPS_LINK_TEXT, "Link account");
 		setLinked(linked);
 		if (flipsRefreshRow != null) {
 			flipsRefreshRow.setVisible(linked);
@@ -1085,6 +1119,11 @@ public class FlipsPanel extends PluginPanel {
 		repaint();
 	}
 
+	private void showFlipsPrompt(String html, String buttonLabel) {
+		flipsPrompt.setText(html.startsWith("<html>") ? html : "<html><div style='text-align:center'>" + html + "</div></html>");
+		flipsLinkButton.setText(buttonLabel);
+	}
+
 	public void showLinkPrompt() {
 		promptShowing = true;
 		setLinked(false);
@@ -1092,6 +1131,7 @@ public class FlipsPanel extends PluginPanel {
 		finderStatus.setVisible(true);
 		finderStatus.setText("<html><div style='text-align:center'>Connect your geuncut.app account to see flips and track trades automatically.</div></html>");
 		linkButton.setText("Link account");
+		showFlipsPrompt(FLIPS_LINK_TEXT, "Link account");
 		finderList.removeAll();
 		addCard(finderList, linkButton);
 		revalidate();
@@ -1105,6 +1145,7 @@ public class FlipsPanel extends PluginPanel {
 		finderStatus.setText("<html><div style='text-align:center'>Go to <b>geuncut.app/link</b> and enter<br>"
 				+ "<span style='font-size:16px;letter-spacing:2px'><b>" + code + "</b></span><br>Waiting for you to confirm...</div></html>");
 		linkButton.setText("Open geuncut.app/link");
+		showFlipsPrompt(finderStatus.getText(), "Open geuncut.app/link");
 		finderList.removeAll();
 		addCard(finderList, linkButton);
 		revalidate();
@@ -1194,7 +1235,7 @@ public class FlipsPanel extends PluginPanel {
 	private JPanel buildFinderBar() {
 		JPanel pickers = new JPanel();
 		pickers.setLayout(new BoxLayout(pickers, BoxLayout.Y_AXIS));
-		pickers.setBackground(Theme.SURFACE);
+		pickers.setOpaque(false);
 		pickers.setAlignmentX(Component.LEFT_ALIGNMENT);
 		pickers.add(withHelp(scanPicker,
 				"Which scan to run. Standard holds out for more profit per flip, Fast Fill keeps "
@@ -1335,7 +1376,7 @@ public class FlipsPanel extends PluginPanel {
 		JPanel nameCol = new JPanel();
 		nameCol.setOpaque(false);
 		nameCol.setLayout(new BoxLayout(nameCol, BoxLayout.Y_AXIS));
-		JLabel nameHead = nameLabel(name);
+		JLabel nameHead = nameLabel(name, CONTENT_WIDTH - 26 - 8);
 		nameHead.setAlignmentX(Component.LEFT_ALIGNMENT);
 		nameCol.add(nameHead);
 		Instant placed = parsePlacement(offer.getOccurredAt());
@@ -1344,7 +1385,7 @@ public class FlipsPanel extends PluginPanel {
 			long seconds = placed == null ? 0 : Math.max(0, Duration.between(placed, Instant.now()).getSeconds());
 			state.setText(offerStateText(offer, placed == null ? null : seconds));
 			state.setForeground(seconds >= STUCK_OFFER_SECONDS && !full ? Theme.AMBER
-					: (gameActive ? Theme.FAINT : Theme.LINE_STRONG));
+					: Theme.FAINT);
 		};
 		tick.run();
 		if (!full && placed != null) {
@@ -1365,6 +1406,7 @@ public class FlipsPanel extends PluginPanel {
 		card.add(progress);
 		card.add(Box.createVerticalStrut(6));
 
+		Position position = buy ? null : positionFor(offer);
 		Long each = OfferMath.pricePerItem(offer);
 		String filled = GP.format(offer.getQuantityFilled()) + " of " + GP.format(offer.getQuantityTotal());
 		String eachText = each == null ? "—" : GP.format(each);
@@ -1374,20 +1416,22 @@ public class FlipsPanel extends PluginPanel {
 			addLeft(card, detailRow("Spent", offer.getSpent() > 0 ? shortGp(offer.getSpent()) : "—",
 					offer.getSpent() > 0 ? Theme.INK : Theme.MUTED));
 		} else {
-			Position position = positionFor(offer);
 			if (position != null) {
 				addLeft(card, detailRow("Bought", GP.format(position.getQuantity()), Theme.INK));
 				addLeft(card, detailRow("Price per item", GP.format(position.getBuyPrice()), Theme.INK));
 			}
 			addLeft(card, detailRow("Sold", filled, Theme.INK));
 			addLeft(card, detailRow("Price per item", eachText, each == null ? Theme.MUTED : Theme.INK));
-			Long made = OfferMath.madeSoFar(offer, position);
+			Long made = OfferMath.madeSoFar(offer, position, name);
 			if (made != null) {
 				addLeft(card, detailRow("Made so far, after tax", pnlText(made), made >= 0 ? Theme.UP : Theme.DOWN));
 			}
 		}
 
 		clickable(card, offer.getItemId());
+		if (position != null) {
+			card.add(cardActions("Not a flip", () -> onNotFlip.accept(position.getId()), NOT_A_FLIP_TIP));
+		}
 		return card;
 	}
 
@@ -1481,8 +1525,9 @@ public class FlipsPanel extends PluginPanel {
 		head.setOpaque(false);
 		head.setAlignmentX(Component.LEFT_ALIGNMENT);
 		head.add(icon(flip.getItemId(), flip.getName(), 26), BorderLayout.WEST);
-		head.add(nameLabel(flip.getName()), BorderLayout.CENTER);
-		head.add(text("+" + shortGp(flip.getTotalProfit()), Theme.UP, Theme.NUM_BOLD), BorderLayout.EAST);
+		JLabel profit = text("+" + shortGp(flip.getTotalProfit()), Theme.UP, Theme.NUM_BOLD);
+		head.add(nameLabel(flip.getName(), CONTENT_WIDTH - 26 - 16 - profit.getPreferredSize().width), BorderLayout.CENTER);
+		head.add(profit, BorderLayout.EAST);
 		card.add(head);
 		card.add(Box.createVerticalStrut(8));
 
@@ -1593,6 +1638,8 @@ public class FlipsPanel extends PluginPanel {
 		return row;
 	}
 
+	private static final String NOT_A_FLIP_TIP = "Takes this out of your profit and win rate. Restore brings it back.";
+
 	private RoundedPanel historyCard(Position position, boolean restorable) {
 		Long soldPrice = position.getSoldQty() != null && position.getSoldQty() > 0
 				&& position.getSoldAvgPrice() != null
@@ -1601,11 +1648,10 @@ public class FlipsPanel extends PluginPanel {
 		String when = position.getClosedAt() != null ? position.getClosedAt() : position.getOpenedAt();
 		RoundedPanel card = historyCardShell(position.getItemId(), position.getName(), flipped, when,
 				flipped ? position.getRealizedProfit() : null);
-		addLeft(card, detailRow("Bought", GP.format(position.getQuantity()) + " at " + GP.format(position.getBuyPrice()),
-				Theme.INK));
+		addTradeRows(card, "Bought", position.getQuantity(), position.getBuyPrice());
 		long soldQty = position.getSoldQty() != null && position.getSoldQty() > 0
 				? position.getSoldQty() : position.getQuantity();
-		addSoldRow(card, soldPrice != null ? soldQty : null, soldPrice);
+		addTradeRows(card, "Sold", soldPrice != null ? soldQty : null, soldPrice);
 		if (flipped && position.getTaxPaid() != null) {
 			addLeft(card, detailRow("Tax paid", shortGp(position.getTaxPaid()), Theme.INK));
 		}
@@ -1614,27 +1660,28 @@ public class FlipsPanel extends PluginPanel {
 		if (restorable) {
 			boolean completed = position.getClosedAt() != null
 					|| (position.getSoldQty() != null && position.getSoldQty() > 0);
-			card.add(historyActions(
+			card.add(cardActions(
 					completed ? "Restore" : "Track as a flip", () -> onRestore.accept(position.getId()),
 					completed ? "Puts this back in your flips under Completed. It counts again."
 							: "Starts tracking this as a live open flip. It counts again."));
 		} else {
-			card.add(historyActions("Not a flip", () -> onNotFlip.accept(position.getId()),
-					"Takes this out of your profit and win rate. Restore brings it back."));
+			card.add(cardActions("Not a flip", () -> onNotFlip.accept(position.getId()), NOT_A_FLIP_TIP));
 		}
 		return card;
 	}
 
-	private void addSoldRow(RoundedPanel card, Long quantity, Long price) {
+	/** A quantity row then a price-per-item row, or one dash row when that side never happened. */
+	private void addTradeRows(RoundedPanel card, String label, Long quantity, Long price) {
 		if (quantity == null) {
-			addLeft(card, detailRow("Sold", "—", Theme.MUTED));
-		} else {
-			addLeft(card, detailRow("Sold", GP.format(quantity) + (price != null ? " at " + GP.format(price) : ""),
-					Theme.INK));
+			addLeft(card, detailRow(label, "—", Theme.MUTED));
+			return;
 		}
+		addLeft(card, detailRow(label, GP.format(quantity), Theme.INK));
+		addLeft(card, detailRow("Price per item", price != null ? GP.format(price) : "—",
+				price != null ? Theme.INK : Theme.MUTED));
 	}
 
-	private JPanel historyActions(String label, Runnable onClick, String tip) {
+	private JPanel cardActions(String label, Runnable onClick, String tip) {
 		JPanel actions = new JPanel();
 		actions.setLayout(new BoxLayout(actions, BoxLayout.X_AXIS));
 		actions.setOpaque(false);
@@ -1663,7 +1710,9 @@ public class FlipsPanel extends PluginPanel {
 		JPanel nameCol = new JPanel();
 		nameCol.setOpaque(false);
 		nameCol.setLayout(new BoxLayout(nameCol, BoxLayout.Y_AXIS));
-		JLabel nameHead = nameLabel(name);
+		JLabel madeLabel = made == null ? text("—", Theme.MUTED, Theme.NUM_BOLD)
+				: text(pnlText(made), made >= 0 ? Theme.UP : Theme.DOWN, Theme.NUM_BOLD);
+		JLabel nameHead = nameLabel(name, CONTENT_WIDTH - 26 - 16 - madeLabel.getPreferredSize().width);
 		nameHead.setAlignmentX(Component.LEFT_ALIGNMENT);
 		nameCol.add(nameHead);
 		String ago = agoText(when);
@@ -1673,8 +1722,6 @@ public class FlipsPanel extends PluginPanel {
 		sub.setAlignmentX(Component.LEFT_ALIGNMENT);
 		nameCol.add(sub);
 		head.add(nameCol, BorderLayout.CENTER);
-		JLabel madeLabel = made == null ? text("—", Theme.MUTED, Theme.NUM_BOLD)
-				: text(pnlText(made), made >= 0 ? Theme.UP : Theme.DOWN, Theme.NUM_BOLD);
 		head.add(madeLabel, BorderLayout.EAST);
 		card.add(head);
 		card.add(Box.createVerticalStrut(8));
@@ -1684,21 +1731,21 @@ public class FlipsPanel extends PluginPanel {
 	private RoundedPanel marginCheckCard(MarginCheck check) {
 		RoundedPanel card = historyCardShell(check.getItemId(), check.getItemName(), true,
 				check.getOccurredAt(), check.getProfit());
-		addLeft(card, detailRow("Bought", "1 at " + GP.format(check.getBuyPrice()), Theme.INK));
-		addSoldRow(card, 1L, check.getSellPrice());
+		addTradeRows(card, "Bought", 1L, check.getBuyPrice());
+		addTradeRows(card, "Sold", 1L, check.getSellPrice());
 		if (check.getTax() != null) {
 			addLeft(card, detailRow("Tax paid", shortGp(check.getTax()), Theme.INK));
 		}
 		clickable(card, check.getItemId());
-		card.add(historyActions("Restore", () -> onTrackPair.accept(check.getSellEventId()),
+		card.add(cardActions("Restore", () -> onTrackPair.accept(check.getSellEventId()),
 				"Puts this back in your flips under Completed. It counts again."));
 		return card;
 	}
 
 	private RoundedPanel archivedSellCard(ArchivedSell sale) {
 		RoundedPanel card = historyCardShell(sale.getItemId(), sale.getItemName(), false, sale.getOccurredAt(), null);
-		addLeft(card, detailRow("Bought", "—", Theme.MUTED));
-		addSoldRow(card, (long) sale.getQuantity(), sale.getPriceEach());
+		addTradeRows(card, "Bought", null, null);
+		addTradeRows(card, "Sold", (long) sale.getQuantity(), sale.getPriceEach());
 		clickable(card, sale.getItemId());
 		return card;
 	}
@@ -1786,9 +1833,14 @@ public class FlipsPanel extends PluginPanel {
 		list.add(card);
 	}
 
-	private JLabel nameLabel(String name) {
+	/** The item name at full size when it fits in {@code available} px, shrunk a little to fit, then cut with the full name as a tooltip. */
+	private JLabel nameLabel(String name, int available) {
 		JLabel label = text(name, Theme.WHITE, Theme.BODY_BOLD);
 		label.setToolTipText(name);
+		java.awt.Font base = label.getFont();
+		for (float size = base.getSize2D(); size >= 10.5f && label.getPreferredSize().width > available; size -= 0.5f) {
+			label.setFont(base.deriveFont(size));
+		}
 		int height = label.getPreferredSize().height;
 		label.setMinimumSize(new Dimension(0, height));
 		label.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
