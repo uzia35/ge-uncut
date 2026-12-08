@@ -25,6 +25,9 @@ public class GeOffer {
 	@SerializedName("price_each")
 	private final long priceEach;
 
+	// Coins spent so far, from the game. Display only: transient keeps it out of the /api/plugin/offers payload.
+	private final transient long spent;
+
 	@SerializedName("occurred_at")
 	private final String occurredAt;
 }

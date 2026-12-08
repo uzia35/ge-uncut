@@ -34,26 +34,10 @@ public class Flip {
 	@SerializedName("roi_per_day")
 	private final double roiPerDay;
 
-	@SerializedName("spread_pct")
-	private final Double spreadPct;
-
-	@SerializedName("entry_discount_pct")
-	private final Double entryDiscountPct;
-
-	private final Horizon horizon;
-
 	@SerializedName("demand_trend")
 	private final DemandTrend demandTrend;
 
 	private final NewsSignal news;
 
 	private final Boolean members;
-
-	@SerializedName("buy_fill")
-	private final Fill buyFill;
-
-	@SerializedName("sell_fill")
-	private final Fill sellFill;
-
-	private final String strategy;
 }

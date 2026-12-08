@@ -7,14 +7,8 @@ import lombok.Value;
 @Value
 @Builder
 public class PositionsSummary {
-	@SerializedName("open_unrealized")
-	private final long openUnrealized;
-
 	@SerializedName("today_realized")
 	private final long todayRealized;
-
-	@SerializedName("open_count")
-	private final int openCount;
 
 	@SerializedName("total_realized")
 	private final long totalRealized;
@@ -23,7 +17,4 @@ public class PositionsSummary {
 
 	@SerializedName("win_rate")
 	private final Double winRate;
-
-	@SerializedName("avg_roi")
-	private final Double avgRoi;
 }

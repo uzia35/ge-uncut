@@ -420,6 +420,7 @@ public class GeUncutPlugin extends Plugin {
 				offer.getQuantitySold(),
 				offer.getTotalQuantity(),
 				offer.getPrice(),
+				offer.getSpent(),
 				now);
 		pushOffers();
 	}

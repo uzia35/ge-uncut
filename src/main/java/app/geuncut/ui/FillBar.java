@@ -14,7 +14,7 @@ class FillBar extends JComponent {
 	FillBar(double fraction, Color fill) {
 		this.fraction = Math.max(0, Math.min(1, fraction));
 		this.fill = fill;
-		setPreferredSize(new Dimension(10, 6));
+		setPreferredSize(new Dimension(10, 4));
 	}
 
 	@Override
@@ -23,14 +23,12 @@ class FillBar extends JComponent {
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		int w = getWidth();
 		int h = getHeight();
-		g2.setColor(Theme.TRACK);
-		g2.fillRoundRect(0, 0, w - 1, h - 1, h, h);
 		g2.setColor(Theme.LINE);
-		g2.drawRoundRect(0, 0, w - 1, h - 1, h, h);
-		int fillWidth = (int) Math.round((w - 2) * fraction);
+		g2.fillRoundRect(0, 0, w, h, h, h);
+		int fillWidth = (int) Math.round(w * fraction);
 		if (fillWidth > 0) {
 			g2.setColor(fill);
-			g2.fillRoundRect(1, 1, Math.max(fillWidth, h - 2), h - 2, h, h);
+			g2.fillRoundRect(0, 0, Math.max(fillWidth, h), h, h, h);
 		}
 		g2.dispose();
 	}
