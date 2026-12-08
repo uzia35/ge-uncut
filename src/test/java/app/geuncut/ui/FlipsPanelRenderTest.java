@@ -16,7 +16,6 @@ import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 
 import app.geuncut.dto.FlipsResponse;
-import app.geuncut.dto.Horizon;
 import app.geuncut.dto.PositionsResponse;
 import app.geuncut.dto.ScanRequest;
 import com.google.gson.Gson;
@@ -265,27 +264,6 @@ public class FlipsPanelRenderTest {
 	}
 
 	@Test
-	public void holdAndSellByReadAsPlayersExpect() {
-		Horizon fastFill = new Gson().fromJson("{\"recommended_days\":0.125}", Horizon.class);
-		assertEquals(0.125, fastFill.getRecommendedDays(), 1e-9);
-		assertEquals("3h", FlipsPanel.holdText(0.125));
-		assertEquals("1d", FlipsPanel.holdText(0.99));
-		assertEquals("3d", FlipsPanel.holdText(3));
-		assertEquals("1.5d", FlipsPanel.holdText(1.5));
-
-		FlipsResponse response = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class);
-		String finishBy = response.getFlips().get(0).getHorizon().getFinishBy();
-		java.time.ZoneId ny = java.time.ZoneId.of("America/New_York");
-		java.time.Instant thursdayEvening = java.time.Instant.parse("2026-12-03T23:00:00Z");
-		assertEquals("10:45 AM tomorrow", FlipsPanel.sellByText(finishBy, ny, thursdayEvening));
-		assertEquals("10:45 AM", FlipsPanel.sellByText(finishBy, ny, java.time.Instant.parse("2026-12-04T13:00:00Z")));
-		assertEquals("10:45 AM yesterday", FlipsPanel.sellByText(finishBy, ny, java.time.Instant.parse("2026-12-05T13:00:00Z")));
-		assertEquals("Fri 10:45 AM", FlipsPanel.sellByText(finishBy, ny, java.time.Instant.parse("2026-12-01T13:00:00Z")));
-		assertNull(FlipsPanel.sellByText(null, ny, thursdayEvening));
-		assertNull(FlipsPanel.sellByText("not a time", ny, thursdayEvening));
-	}
-
-	@Test
 	public void linkPromptSurvivesAccountFilterChanges() throws Exception {
 		Runnable noop = () -> {
 		};
@@ -327,39 +305,299 @@ public class FlipsPanelRenderTest {
 		panel.showHistory(new Gson().fromJson(ARCHIVED_JSON, PositionsResponse.class));
 		panel.showMovers(new Gson().fromJson(MOVERS_JSON, app.geuncut.dto.Movers.class));
 
-		panel.toggleFlip(42);
 		for (String tab : new String[] { "finder", "flips", "movers", "history" }) {
 			panel.selectTab(tab);
 			write(paint(panel), "panel-tab-" + tab + ".png");
 		}
 		panel.selectTab("flips");
-		assertNotNull(findLabel(panel, "Not a flip"));
-		assertNotNull(findLabel(panel, "Item details ↗"));
+		assertNotNull(findLabel(panel, "Made today"));
+		assertNotNull(findLabel(panel, "IN YOUR GE NOW"));
+		assertNotNull(findLabel(panel, "Follow your flips on geuncut.app ↗"));
 		panel.selectTab("history");
 		assertNotNull(findLabel(panel, "Track as a flip"));
+		assertNotNull(findLabel(panel, "Not a flip"));
 		assertNotNull(findLabel(panel, "Uncut diamond"));
 		assertNotNull(findLabel(panel, "Diamond"));
 		assertNotNull(findLabel(panel, "Restore"));
-		assertNotNull(findLabel(panel, "1,100"));
-		assertNotNull(findLabel(panel, "Flipped"));
-		assertNotNull(findLabel(panel, "Regular trade"));
-		assertNotNull(findLabel(panel, "Made"));
+		assertNotNull(findLabel(panel, "1 at 2,633"));
+		assertNotNull("a flip's sold row reads quantity at price", findLabel(panel, "10 at 1,100"));
+		assertNotNull(findLabel(panel, "8 at 1,640"));
 		assertNotNull(findLabel(panel, "+2k"));
 		assertNotNull(findLabel(panel, "−52"));
 		assertNotNull(findLabel(panel, "Tax paid"));
 		assertNotNull(findLabel(panel, "220"));
-		assertNotNull(findLabel(panel, "When"));
-		assertNotNull(findLabel(panel, "Qty"));
+		assertNotNull(findLabelStarting(panel, "Flipped · "));
+		assertNotNull(findLabelStarting(panel, "Regular trade · "));
+		assertNull("the separate When and Qty rows are gone", findLabel(panel, "When"));
 		assertNotNull(findLabel(panel, "?"));
-		panel.selectTab("flips");
-		assertNotNull(findLabel(panel, "ACCOUNT 1"));
-		assertNotNull(findLabel(panel, "ACCOUNT 2"));
-		assertNotNull(findLabel(panel, "EXIT"));
-		assertNotNull(findLabel(panel, "Sell target"));
-		assertNotNull(findLabel(panel, "Alert at"));
-		assertNotNull(findLabel(panel, "Held"));
 		panel.selectTab("movers");
-		assertNotNull(findLabel(panel, "Volume spikes"));
+		assertNotNull(findLabel(panel, "RISING TODAY"));
+		assertNotNull(findLabel(panel, "FALLING TODAY"));
+		assertNotNull(findLabel(panel, "TRADING MORE THAN USUAL"));
+		assertNotNull(findLabel(panel, "All movers on geuncut.app ↗"));
+	}
+
+	@Test
+	public void tabsReadMyFlipsFinderMoversHistoryAndOpenOnMyFlips() {
+		FlipsPanel panel = newPanel();
+		assertEquals("flips", panel.activeTab());
+		java.util.List<String> texts = new java.util.ArrayList<>();
+		collectAllLabelTexts(panel, texts);
+		int mine = texts.indexOf("My Flips");
+		assertTrue(mine >= 0 && mine < texts.indexOf("Finder")
+				&& texts.indexOf("Finder") < texts.indexOf("Movers")
+				&& texts.indexOf("Movers") < texts.indexOf("History"));
+	}
+
+	private static FlipsPanel newPanel() {
+		Runnable noop = () -> {
+		};
+		IntConsumer noopItem = item -> {
+		};
+		return new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), noopItem, noopArchive, noopArchive, noopArchive);
+	}
+
+	private static app.geuncut.dto.GeOffer offer(int slot, int itemId, String side, String state,
+			int filled, int total, long price, long spent) {
+		return app.geuncut.dto.GeOffer.builder().slot(slot).itemId(itemId).side(side).state(state)
+				.quantityFilled(filled).quantityTotal(total).priceEach(price).spent(spent)
+				.occurredAt("2020-01-01T00:00:00Z").build();
+	}
+
+	@Test
+	public void myFlipsShowsOnlyWhatIsInTheGeWithRealPricesAndNoPredictions() throws Exception {
+		FlipsPanel panel = newPanel();
+		PositionsResponse positions = new Gson().fromJson("{\"summary\":{\"total_realized\":18800000,"
+				+ "\"today_realized\":638000,\"open_unrealized\":412000,\"flips\":57,\"win_rate\":81.4,\"avg_roi\":4.2},"
+				+ "\"positions\":[{\"id\":42,\"item_id\":22124,\"item_name\":\"Superior dragon bones\","
+				+ "\"quantity\":1097,\"buy_price\":20065,\"sold_qty\":400,\"sold_avg_price\":21010,"
+				+ "\"realized_profit\":210000,\"unrealized_profit\":506000,\"phase\":\"sell\",\"target_sell_price\":21500,"
+				+ "\"alert_price\":21200,\"horizon_days\":3,\"opened_at\":\"2026-07-17T12:00:00\"}]}", PositionsResponse.class);
+		panel.showActiveFlips(positions);
+		java.util.Map<Integer, String> names = new java.util.HashMap<>();
+		names.put(536, "Dragon bones");
+		names.put(22124, "Superior dragon bones");
+		panel.showOffers(java.util.Arrays.asList(
+				offer(2, 536, "buy", "buying", 2550, 7500, 3100, 7_800_000),
+				offer(1, 22124, "sell", "selling", 500, 1097, 21500, 10_500_000),
+				offer(3, 314, "buy", "buying", 0, 100, 3, 0)), names);
+		panel.selectTab("flips");
+		write(paint(panel), "panel-my-flips.png");
+
+		assertNotNull(findLabel(panel, "Made today"));
+		assertNotNull(findLabel(panel, "+638k"));
+		assertNotNull(findLabel(panel, "All time"));
+		assertNotNull(findLabel(panel, "+18.8M"));
+		assertNotNull(findLabel(panel, "57 flips · 81% won"));
+		assertNotNull(findLabelStarting(panel, "Slot 2 · Selling · "));
+		assertNotNull(findLabelStarting(panel, "Slot 3 · Buying · "));
+
+		// Buy offer: the average actually paid, and the coins spent.
+		assertNotNull(findLabel(panel, "2,550 of 7,500"));
+		assertNotNull(findLabel(panel, "3,058"));
+		assertNotNull(findLabel(panel, "7.8M"));
+		// Sell offer: the open position it works off, its own fills and the realized profit.
+		assertNotNull(findLabel(panel, "1,097"));
+		assertNotNull(findLabel(panel, "20,065"));
+		assertNotNull(findLabel(panel, "500 of 1,097"));
+		assertNotNull(findLabel(panel, "21,000"));
+		assertNotNull(findLabel(panel, "Made so far, after tax"));
+		assertNotNull(findLabel(panel, "+210k"));
+		// An offer with nothing filled yet has no price per item to show.
+		assertNotNull(findLabel(panel, "0 of 100"));
+		assertNotNull(findLabel(panel, "—"));
+
+		// Facts, not predictions: none of the old active-flip or signal rows.
+		for (String gone : new String[] { "Sell target", "Alert at", "Held", "Unrealized profit", "Avg ROI", "SELL",
+				"EXIT", "BUY", "DONE", "ACTIVE FLIPS", "WORKING OFFERS", "OPEN PROFIT", "WIN RATE" }) {
+			assertNull(gone + " should not appear on My Flips", findLabel(panel, gone));
+		}
+		java.util.List<String> texts = new java.util.ArrayList<>();
+		collectAllLabelTexts(panel, texts);
+		assertEquals("each working offer shows once", 1, texts.stream().filter("Superior dragon bones"::equals).count());
+	}
+
+	@Test
+	public void offersAreListedBySlot() {
+		FlipsPanel panel = newPanel();
+		java.util.Map<Integer, String> names = new java.util.HashMap<>();
+		names.put(1, "Third");
+		names.put(2, "First");
+		panel.showOffers(java.util.Arrays.asList(
+				offer(5, 1, "buy", "buying", 1, 10, 100, 100),
+				offer(0, 2, "buy", "buying", 1, 10, 100, 100)), names);
+		java.util.List<String> texts = new java.util.ArrayList<>();
+		collectAllLabelTexts(panel, texts);
+		assertTrue(texts.indexOf("First") < texts.indexOf("Third"));
+	}
+
+	@Test
+	public void aSellOfferWithoutBookedSalesWorksOutProfitFromItsOwnFills() {
+		FlipsPanel panel = newPanel();
+		panel.showActiveFlips(new Gson().fromJson("{\"positions\":[{\"id\":1,\"item_id\":22124,\"item_name\":\"Superior dragon bones\","
+				+ "\"quantity\":1097,\"buy_price\":20065}]}", PositionsResponse.class));
+		panel.showOffers(java.util.Collections.singletonList(
+				offer(0, 22124, "sell", "selling", 500, 1097, 21500, 10_500_000)),
+				java.util.Collections.singletonMap(22124, "Superior dragon bones"));
+		assertNotNull(findLabel(panel, "+258k"));
+
+		// No matching position: the profit row is left out rather than invented.
+		panel.showActiveFlips(PositionsResponse.builder().build());
+		assertNull(findLabel(panel, "Made so far, after tax"));
+		assertNotNull(findLabel(panel, "500 of 1,097"));
+	}
+
+	@Test
+	public void aSellOfferOnlyMatchesThePositionOnTheSameAccount() {
+		FlipsPanel panel = newPanel();
+		panel.showActiveFlips(new Gson().fromJson("{\"positions\":[{\"id\":1,\"item_id\":22124,\"item_name\":\"X\","
+				+ "\"account_hash\":\"other\",\"quantity\":1097,\"buy_price\":20065}]}", PositionsResponse.class));
+		panel.setLoggedInAccount("mine");
+		panel.showOffers(java.util.Collections.singletonList(
+				offer(0, 22124, "sell", "selling", 500, 1097, 21500, 10_500_000)),
+				java.util.Collections.singletonMap(22124, "X"));
+		assertNull(findLabel(panel, "Made so far, after tax"));
+		assertNull(findLabel(panel, "20,065"));
+	}
+
+	@Test
+	public void finderLeavesOutItemsAlreadyInTheGe() {
+		FlipsPanel panel = newPanel();
+		FlipsResponse response = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class);
+		panel.showFlips(response.getFlips(), true);
+		assertNotNull(findLabel(panel, "Marlin"));
+		assertNotNull(findLabel(panel, "Uncut diamond"));
+
+		panel.showOffers(java.util.Collections.singletonList(
+				offer(0, 383, "buy", "buying", 1, 10, 3522, 3522)),
+				java.util.Collections.singletonMap(383, "Marlin"));
+		java.util.List<String> texts = new java.util.ArrayList<>();
+		collectAllLabelTexts(panel, texts);
+		assertEquals("Marlin shows only as the working offer, not again in the Finder",
+				1, texts.stream().filter("Marlin"::equals).count());
+		assertNotNull(findLabel(panel, "Uncut diamond"));
+
+		panel.showOffers(java.util.Arrays.asList(
+				offer(0, 383, "buy", "buying", 1, 10, 3522, 3522),
+				offer(1, 1623, "sell", "sold", 10, 10, 2500, 25000)),
+				java.util.Map.of(383, "Marlin", 1623, "Uncut diamond"));
+		assertNotNull(findLabel(panel, "Everything in this scan is already in your GE"));
+
+		panel.showOffers(java.util.Collections.emptyList(), java.util.Collections.emptyMap());
+		texts.clear();
+		collectAllLabelTexts(panel, texts);
+		assertEquals("freeing the slots puts the flip back", 1, texts.stream().filter("Marlin"::equals).count());
+		assertNotNull(findLabel(panel, "Uncut diamond"));
+	}
+
+	@Test
+	public void finderCardShowsFullDetailsWithoutTimingsOrPills() throws Exception {
+		FlipsPanel panel = newPanel();
+		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
+		panel.selectTab("finder");
+		write(paint(panel), "panel-finder-cards.png");
+
+		assertNotNull(findLabel(panel, "Buy 28,392 at"));
+		assertNotNull(findLabel(panel, "3,522"));
+		assertNotNull(findLabel(panel, "Sell at"));
+		assertNotNull(findLabel(panel, "After tax, each"));
+		assertNotNull(findLabel(panel, "+327"));
+		assertNotNull(findLabel(panel, "+9.3M"));
+		assertNotNull(findLabel(panel, "ROI / day"));
+		assertNotNull(findLabel(panel, "3.1%"));
+		assertNotNull(findLabel(panel, "Item details"));
+		for (String gone : new String[] { "Time to buy", "Time to sell", "Sell by", "Hold up to", "Recent news",
+				"Item details ↗", "Profit" }) {
+			assertNull(gone + " was removed from the cards", findLabel(panel, gone));
+		}
+	}
+
+	@Test
+	public void flipDetailLineFoldsTierDemandAndNewsIntoOneGreyLine() {
+		java.util.List<app.geuncut.dto.Flip> flips = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips();
+		assertEquals("Free-to-play · demand steady (0.8× volume)", FlipsPanel.flipDetailLine(flips.get(0)));
+		assertEquals("Members · demand rising (1.4× volume) · recent news", FlipsPanel.flipDetailLine(flips.get(1)));
+		assertNull(FlipsPanel.flipDetailLine(new Gson().fromJson("{\"item_id\":1}", app.geuncut.dto.Flip.class)));
+	}
+
+	@Test
+	public void finderSettingsStartFoldedAndOpenOnTap() throws Exception {
+		FlipsPanel panel = newPanel();
+		java.lang.reflect.Field bodyField = FlipsPanel.class.getDeclaredField("settingsBody");
+		bodyField.setAccessible(true);
+		Component body = (Component) bodyField.get(panel);
+		assertTrue("settings must start collapsed", !body.isVisible());
+		assertNotNull("the folded row names the scan and capital", findLabel(panel, "High Volume · 1M"));
+
+		click(findLabel(panel, "Settings"));
+		assertTrue(body.isVisible());
+		assertNotNull(findLabel(panel, "Show GE price tips"));
+		click(findLabel(panel, "Settings"));
+		assertTrue(!body.isVisible());
+
+		panel.applyCapital(true, 100_000_000L);
+		assertNotNull(findLabel(panel, "High Volume · 100M"));
+	}
+
+	@Test
+	public void capitalReadsShortInTheFoldedRow() {
+		assertEquals("100M", FlipsPanel.capitalShort("100M gp"));
+		assertEquals("100M", FlipsPanel.capitalShort("My capital (100.0M gp)"));
+		assertEquals("750k", FlipsPanel.capitalShort("My capital (750k gp)"));
+	}
+
+	@Test
+	public void offerStateReadsSlotWhatItIsDoingAndHowLong() {
+		app.geuncut.dto.GeOffer selling = offer(1, 1, "sell", "selling", 1, 2, 3, 3);
+		assertEquals("Slot 2 · Selling · 34m", FlipsPanel.offerStateText(selling, 2_040L));
+		assertEquals("Slot 2 · Selling", FlipsPanel.offerStateText(selling, null));
+		assertEquals("Slot 1 · Buying · 5s", FlipsPanel.offerStateText(offer(0, 1, "buy", "buying", 1, 2, 3, 3), 5L));
+		assertEquals("Slot 1 · Bought", FlipsPanel.offerStateText(offer(0, 1, "buy", "bought", 2, 2, 3, 3), null));
+		assertEquals("Slot 1 · Sold", FlipsPanel.offerStateText(offer(0, 1, "sell", "sold", 2, 2, 3, 3), null));
+		assertEquals("Slot 1 · Cancelled", FlipsPanel.offerStateText(offer(0, 1, "buy", "cancelled_buy", 1, 2, 3, 3), null));
+		assertEquals("Slot 1 · Cancelled", FlipsPanel.offerStateText(offer(0, 1, "sell", "cancelled_sell", 1, 2, 3, 3), null));
+		assertEquals("1h 1m", FlipsPanel.formatAge(3_700));
+		assertEquals("1d 1h", FlipsPanel.formatAge(90_000));
+	}
+
+	@Test
+	public void notFlipOnACompletedHistoryCardCallsBackWithItsPositionId() {
+		long[] captured = { -1 };
+		FlipsPanel panel = new FlipsPanel(() -> {
+		}, () -> {
+		}, () -> {
+		}, () -> {
+		}, () -> {
+		}, stubIcons(), item -> {
+		}, id -> captured[0] = id, noopArchive, noopArchive);
+		panel.showHistory(new Gson().fromJson(ARCHIVED_JSON, PositionsResponse.class));
+		JLabel notFlip = findLabel(panel, "Not a flip");
+		assertNotNull(notFlip);
+		click(notFlip);
+		assertEquals(11L, captured[0]);
+	}
+
+	private static void click(JLabel label) {
+		MouseEvent click = new MouseEvent(label, MouseEvent.MOUSE_CLICKED, 0L, 0, 1, 1, 1, false);
+		for (MouseListener listener : label.getMouseListeners()) {
+			listener.mouseClicked(click);
+		}
+	}
+
+	private static JLabel findLabelStarting(Component component, String prefix) {
+		if (component instanceof JLabel && ((JLabel) component).getText() != null
+				&& ((JLabel) component).getText().startsWith(prefix)) {
+			return (JLabel) component;
+		}
+		if (component instanceof Container) {
+			for (Component child : ((Container) component).getComponents()) {
+				JLabel found = findLabelStarting(child, prefix);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
 	}
 
 	@Test
@@ -566,7 +804,7 @@ public class FlipsPanelRenderTest {
 		panel.showHistory(PositionsResponse.builder().archivedSells(sells).build());
 		java.util.List<String> texts = new java.util.ArrayList<>();
 		collectAllLabelTexts(panel, texts);
-		assertEquals(10, texts.stream().filter("Regular trade"::equals).count());
+		assertEquals(10, texts.stream().filter(t -> t != null && t.startsWith("Regular trade")).count());
 		JLabel more = findLabel(panel, "Show 2 more");
 		assertNotNull(more);
 
@@ -576,7 +814,7 @@ public class FlipsPanelRenderTest {
 		}
 		texts.clear();
 		collectAllLabelTexts(panel, texts);
-		assertEquals(12, texts.stream().filter("Regular trade"::equals).count());
+		assertEquals(12, texts.stream().filter(t -> t != null && t.startsWith("Regular trade")).count());
 	}
 
 	@Test
@@ -613,29 +851,7 @@ public class FlipsPanelRenderTest {
 	}
 
 	@Test
-	public void flipCardExpandsAndCollapses() {
-		Runnable noop = () -> {
-		};
-		IntConsumer noopItem = item -> {
-		};
-		FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), noopItem, noopArchive, noopArchive, noopArchive);
-		panel.showActiveFlips(new Gson().fromJson(ACTIVE_FLIPS_JSON, PositionsResponse.class));
-
-		assertTrue(findLabel(panel, "Not a flip") == null);
-		panel.toggleFlip(42);
-		assertNotNull(findLabel(panel, "Not a flip"));
-		assertNotNull(findLabel(panel, "Item details ↗"));
-		assertNotNull(findLabel(panel, "Total profit"));
-		assertNotNull(findLabel(panel, "Avg profit / ea"));
-		assertNotNull(findLabel(panel, "Unrealized profit"));
-		assertNotNull(findLabel(panel, "Realized so far"));
-		assertNotNull(findLabel(panel, "Avg ROI"));
-		panel.toggleFlip(42);
-		assertTrue(findLabel(panel, "Not a flip") == null);
-	}
-
-	@Test
-	public void sparseFlipsPaneDoesNotStretchHero() throws Exception {
+	public void sparseFlipsPaneStaysAtTheTop() throws Exception {
 		Runnable noop = () -> {
 		};
 		IntConsumer noopItem = item -> {
@@ -647,7 +863,7 @@ public class FlipsPanelRenderTest {
 		write(image, "panel-flips-sparse.png");
 
 		int red = new Color(image.getRGB(image.getWidth() / 2, image.getHeight() - 30)).getRed();
-		assertTrue("stats card stretched to fill the pane (red=" + red + ")", red < 0x2E);
+		assertTrue("summary stretched to fill the pane (red=" + red + ")", red < 0x2E);
 	}
 
 	@Test
@@ -687,46 +903,6 @@ public class FlipsPanelRenderTest {
 		} finally {
 			FlipsPanel.applyTheme(false);
 		}
-	}
-
-	@Test
-	public void activeFlipCardShowsNotFlipAffordance() throws Exception {
-		Runnable noop = () -> {
-		};
-		IntConsumer noopItem = item -> {
-		};
-		PositionsResponse response = new Gson().fromJson(ACTIVE_FLIPS_JSON, PositionsResponse.class);
-
-		FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), noopItem, noopArchive, noopArchive, noopArchive);
-		panel.showActiveFlips(response);
-		panel.toggleFlip(42);
-		write(paint(panel), "panel-active-flips.png");
-
-		assertNotNull("expected a 'Not a flip' control on the expanded flip card",
-				findLabel(panel, "Not a flip"));
-	}
-
-	@Test
-	public void notFlipClickCallsBackWithPositionId() {
-		long[] captured = { -1 };
-		LongConsumer capture = id -> captured[0] = id;
-		Runnable noop = () -> {
-		};
-		IntConsumer noopItem = item -> {
-		};
-		PositionsResponse response = new Gson().fromJson(ACTIVE_FLIPS_JSON, PositionsResponse.class);
-
-		FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), noopItem, capture, noopArchive, noopArchive);
-		panel.showActiveFlips(response);
-		panel.toggleFlip(42);
-		JLabel notFlip = findLabel(panel, "Not a flip");
-		assertNotNull(notFlip);
-
-		MouseEvent click = new MouseEvent(notFlip, MouseEvent.MOUSE_CLICKED, 0L, 0, 1, 1, 1, false);
-		for (MouseListener listener : notFlip.getMouseListeners()) {
-			listener.mouseClicked(click);
-		}
-		assertEquals(42L, captured[0]);
 	}
 
 	private static void collectAllLabelTexts(Component component, java.util.List<String> out) {

@@ -6,12 +6,14 @@ Free. Backed by the full [geuncut.app](https://geuncut.app) toolkit.
 
 ![The GE Uncut panel in RuneLite: the flip finder](docs/screenshots/panel-finder.png)
 
-The panel is four tabs, all at RuneLite's native look:
+The panel is four tabs, in this order: **My Flips** (it opens first), **Finder**, **Movers** and **History**, all at RuneLite's native look. The picture above is the Finder.
 
 |  |  |  |
 |:--:|:--:|:--:|
-| ![Flips tab: live GE slots with offer timers, and your stats](docs/screenshots/panel-flips.png) | ![Movers tab: the day's gainers and losers](docs/screenshots/panel-movers.png) | ![History tab: items marked not a flip, restorable](docs/screenshots/panel-history.png) |
-| **Flips:** your stats, live GE slots with offer timers, and tracked positions | **Movers:** the day's gainers and losers with price and volume | **History:** buys you marked "not a flip", restorable in one tap |
+| ![My Flips tab: what you made today and all time, and what each GE slot is doing](docs/screenshots/panel-flips.png) | ![Movers tab: what is rising, falling and trading more than usual](docs/screenshots/panel-movers.png) | ![History tab: your finished trades, with Not a flip, Track as a flip and Restore](docs/screenshots/panel-history.png) |
+| **My Flips:** what you made today and all time, and one card per GE slot with the real price per item and what you have made so far | **Movers:** what is rising, falling and trading more than usual, with price and volume | **History:** your finished trades, with "Not a flip", "Track as a flip" and "Restore" |
+
+**Finder** keeps only flip suggestions. Every setting (scan, risk, capital, profit and margin bars, items, GE price tips, offer adjustment) lives in one folded Settings row that names your scan and capital; tap it to open them. Items already in your GE slots are left out of the list, so nothing shows in both tabs.
 
 ---
 
@@ -25,7 +27,7 @@ Open a buy or sell offer and the plugin brings the live market to the offer scre
 
 ## Automatic profit tracking
 
-Link your account and the plugin reports your own GE offer fills, so every flip tracks itself in "My Flips" on geuncut.app. No spreadsheets, no manual entry. It also mirrors your live GE slots (working offers) with the game's own offer timers.
+Link your account and the plugin reports your own GE offer fills, so every flip tracks itself in "My Flips" on geuncut.app. No spreadsheets, no manual entry. My Flips also mirrors your live GE slots (working offers) with the game's own offer timers and the coins each offer has spent so far.
 
 ![My Flips: profit tracked automatically from your own offers](docs/screenshots/my-flips.png)
 

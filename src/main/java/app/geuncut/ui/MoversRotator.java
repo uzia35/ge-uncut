@@ -27,7 +27,7 @@ class MoversRotator extends JComponent {
 	private static final int DWELL_MS = 10_000;
 	private static final int FADE_MS = 650;
 	private static final int TICK_MS = 16;
-	private static final int ROW_HEIGHT = 36;
+	private static final int ROW_HEIGHT = 34;
 	private static final int ICON = 20;
 	private static final int TEXT_X = ICON + 8;
 	private static final int NAME_GAP = 8;
@@ -116,9 +116,9 @@ class MoversRotator extends JComponent {
 		if (entry.getPrice() == null) {
 			return null;
 		}
-		String line = String.format("%,d gp", entry.getPrice());
+		String line = String.format("%,d", entry.getPrice());
 		if (entry.getVolumeDay() != null && entry.getVolumeDay() > 0) {
-			line += " · " + shortAmount(entry.getVolumeDay()) + " vol";
+			line += " · " + shortAmount(entry.getVolumeDay()) + " traded";
 		}
 		return line;
 	}
@@ -202,30 +202,27 @@ class MoversRotator extends JComponent {
 		g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(1f, alpha)));
 		FontMetrics nameMetrics = g2.getFontMetrics(Theme.BODY);
 		FontMetrics pctMetrics = g2.getFontMetrics(numberFont);
-		FontMetrics detailMetrics = g2.getFontMetrics(Theme.NUM_SMALL);
+		FontMetrics detailMetrics = g2.getFontMetrics(Theme.SMALL);
 		int start = pageIndex * PAGE;
 		int end = Math.min(start + PAGE, rows.size());
 		for (int index = start; index < end; index++) {
 			Row row = rows.get(index);
 			int rowY = (index - start) * ROW_HEIGHT;
 			int line1 = rowY + 14;
-			int line2 = rowY + 29;
+			int line2 = rowY + 28;
 			if (row.icon != null) {
 				g2.drawImage(row.icon, 0, rowY + (ROW_HEIGHT - ICON) / 2, ICON, ICON, null);
 			}
-			g2.setFont(Theme.BODY);
-			int arrowX = getWidth() - nameMetrics.stringWidth("↗");
-			g2.setColor(Theme.MUTED);
-			g2.drawString("↗", arrowX, line1);
-			g2.setColor(Theme.INK);
-			g2.drawString(truncate(row.name, nameMetrics, arrowX - NAME_GAP - TEXT_X), TEXT_X, line1);
 			g2.setFont(numberFont);
 			g2.setColor(pctColor);
 			int pctX = getWidth() - pctMetrics.stringWidth(row.pct);
-			g2.drawString(row.pct, pctX, line2);
+			g2.drawString(row.pct, pctX, rowY + ROW_HEIGHT / 2 + 4);
+			g2.setFont(Theme.BODY);
+			g2.setColor(Theme.INK);
+			g2.drawString(truncate(row.name, nameMetrics, pctX - NAME_GAP - TEXT_X), TEXT_X, line1);
 			if (row.detail != null) {
-				g2.setFont(Theme.NUM_SMALL);
-				g2.setColor(Theme.INK);
+				g2.setFont(Theme.SMALL);
+				g2.setColor(Theme.FAINT);
 				g2.drawString(truncate(row.detail, detailMetrics, pctX - NAME_GAP - TEXT_X), TEXT_X, line2);
 			}
 		}

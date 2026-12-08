@@ -68,7 +68,7 @@ class FlatToggle extends RoundedPanel {
 		g2.setColor(on ? Theme.UP : Theme.LINE_STRONG);
 		g2.fillRoundRect(x, y, TRACK_WIDTH, TRACK_HEIGHT, TRACK_HEIGHT, TRACK_HEIGHT);
 		int knob = TRACK_HEIGHT - 4;
-		g2.setColor(on ? Theme.PILL_INK : Theme.INK);
+		g2.setColor(on ? Theme.KNOB_INK : Theme.INK);
 		g2.fillOval(on ? x + TRACK_WIDTH - knob - 2 : x + 2, y + 2, knob, knob);
 		g2.dispose();
 	}

@@ -462,6 +462,7 @@ public class HttpGeUncutApiTest {
 				.quantityFilled(40)
 				.quantityTotal(100)
 				.priceEach(128)
+				.spent(5_120)
 				.occurredAt("2026-07-06T03:00:00Z")
 				.build());
 
@@ -481,6 +482,7 @@ public class HttpGeUncutApiTest {
 		assertTrue(body.contains("\"quantity_total\":100"));
 		assertTrue(body.contains("\"price_each\":128"));
 		assertTrue(body.contains("\"occurred_at\":\"2026-07-06T03:00:00Z\""));
+		assertTrue("spent is display-only and must stay out of the server payload", !body.contains("spent"));
 	}
 
 	@Test

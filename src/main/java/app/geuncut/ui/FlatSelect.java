@@ -94,6 +94,10 @@ class FlatSelect extends RoundedPanel {
 		return values[selectedIndex];
 	}
 
+	String selectedLabel() {
+		return labels[selectedIndex];
+	}
+
 	void setOptions(String[] labels, String[] values, String desiredValue) {
 		this.labels = labels;
 		this.values = values;

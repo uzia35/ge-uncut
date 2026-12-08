@@ -70,7 +70,7 @@ public class OfferSyncServiceImpl extends AbstractSyncService implements OfferSy
 
 	@Override
 	public void record(int slot, int itemId, GrandExchangeOfferState state,
-			int quantitySold, int totalQuantity, long price, Instant now) {
+			int quantitySold, int totalQuantity, long price, long spent, Instant now) {
 		synchronized (slots) {
 			lastAccountHash = accountHash();
 			if (state == GrandExchangeOfferState.EMPTY) {
@@ -79,7 +79,7 @@ public class OfferSyncServiceImpl extends AbstractSyncService implements OfferSy
 				}
 				return;
 			}
-			GeOffer offer = toOffer(slot, itemId, state, quantitySold, totalQuantity, price, now);
+			GeOffer offer = toOffer(slot, itemId, state, quantitySold, totalQuantity, price, spent, now);
 			if (offer == null) {
 				return;
 			}
@@ -180,12 +180,13 @@ public class OfferSyncServiceImpl extends AbstractSyncService implements OfferSy
 				.quantityFilled(offer.getQuantityFilled())
 				.quantityTotal(offer.getQuantityTotal())
 				.priceEach(offer.getPriceEach())
+				.spent(offer.getSpent())
 				.occurredAt(occurredAt)
 				.build();
 	}
 
 	private static GeOffer toOffer(int slot, int itemId, GrandExchangeOfferState state,
-			int quantitySold, int totalQuantity, long price, Instant now) {
+			int quantitySold, int totalQuantity, long price, long spent, Instant now) {
 		if (totalQuantity <= 0 || price <= 0 || quantitySold < 0 || quantitySold > totalQuantity) {
 			return null;
 		}
@@ -227,6 +228,7 @@ public class OfferSyncServiceImpl extends AbstractSyncService implements OfferSy
 				.quantityFilled(quantitySold)
 				.quantityTotal(totalQuantity)
 				.priceEach(price)
+				.spent(Math.max(0, spent))
 				.occurredAt(now.toString())
 				.build();
 	}
