@@ -780,7 +780,7 @@ public class FlipsPanelRenderTest {
 			+ "{\"quantity\":43,\"price\":53,\"tax_each\":1}],\"buys\":[{\"quantity\":18000,\"price\":21}],"
 			+ "\"tax_free_reason\":\"under_50\"}},"
 			+ "{\"id\":6,\"item_id\":1623,\"item_name\":\"Uncut diamond\",\"quantity\":100,\"buy_price\":2500,"
-			+ "\"sold_qty\":100,\"sold_avg_price\":2700,\"realized_profit\":14000,\"tax_paid\":5400,"
+			+ "\"sold_qty\":100,\"sold_avg_price\":2700,\"realized_profit\":14600,\"tax_paid\":5400,"
 			+ "\"closed_at\":\"2026-12-08T09:00:00\"},"
 			+ "{\"id\":7,\"item_id\":1601,\"item_name\":\"Diamond\",\"quantity\":2147483647,\"buy_price\":2147483647,"
 			+ "\"sold_qty\":2147483647,\"sold_avg_price\":1000,\"realized_profit\":-9000000000,\"tax_paid\":5000000,"
@@ -820,7 +820,7 @@ public class FlipsPanelRenderTest {
 		String json = "{\"completed\":[{\"id\":5,\"item_id\":849,\"item_name\":\"Willow longbow\",\"quantity\":18000,"
 				+ "\"buy_price\":21,\"sold_qty\":18000,\"sold_avg_price\":28,\"realized_profit\":135099,\"tax_paid\":43,"
 				+ "\"closed_at\":\"2026-12-08T10:00:00\"},{\"id\":6,\"item_id\":1623,\"item_name\":\"Uncut diamond\","
-				+ "\"quantity\":100,\"buy_price\":2500,\"sold_qty\":100,\"sold_avg_price\":2700,\"realized_profit\":14000,"
+				+ "\"quantity\":100,\"buy_price\":2500,\"sold_qty\":100,\"sold_avg_price\":2700,\"realized_profit\":14600,"
 				+ "\"tax_paid\":5400,\"closed_at\":\"2026-12-08T09:00:00\"}]}";
 		panel.showHistory(new Gson().fromJson(json, PositionsResponse.class));
 		assertNotNull("the failing row still renders", findLabel(panel, "Willow longbow"));
