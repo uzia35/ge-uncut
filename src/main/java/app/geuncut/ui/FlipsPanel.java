@@ -1700,12 +1700,16 @@ public class FlipsPanel extends PluginPanel {
 		String when = position.getClosedAt() != null ? position.getClosedAt() : position.getOpenedAt();
 		RoundedPanel card = historyCardShell(position.getItemId(), position.getName(), flipped, when,
 				flipped ? position.getRealizedProfit() : null);
-		addTradeRows(card, "Bought", position.getQuantity(), position.getBuyPrice());
-		long soldQty = position.getSoldQty() != null && position.getSoldQty() > 0
-				? position.getSoldQty() : position.getQuantity();
-		addTradeRows(card, "Sold", soldPrice != null ? soldQty : null, soldPrice);
-		if (flipped && position.getTaxPaid() != null) {
-			addLeft(card, detailRow("Tax paid", shortGp(position.getTaxPaid()), Theme.INK));
+		if (flipped && !restorable) {
+			addReceipt(card, position);
+		} else {
+			addTradeRows(card, "Bought", position.getQuantity(), position.getBuyPrice());
+			long soldQty = position.getSoldQty() != null && position.getSoldQty() > 0
+					? position.getSoldQty() : position.getQuantity();
+			addTradeRows(card, "Sold", soldPrice != null ? soldQty : null, soldPrice);
+			if (flipped && position.getTaxPaid() != null) {
+				addLeft(card, detailRow("Tax paid", shortGp(position.getTaxPaid()), Theme.INK));
+			}
 		}
 
 		clickable(card, position.getItemId());
@@ -1720,6 +1724,68 @@ public class FlipsPanel extends PluginPanel {
 			card.add(cardActions("Not a flip", () -> onNotFlip.accept(position.getId()), NOT_A_FLIP_TIP));
 		}
 		return card;
+	}
+
+	private static final String GE_TAX_TIP =
+			"GE tax is 2% of the sale price per item, rounded down. Items sold under 50 gp pay none.";
+
+	private void addReceipt(RoundedPanel card, Position position) {
+		for (Receipt.Line line : Receipt.of(position)) {
+			if (line.kind == Receipt.Kind.MADE) {
+				card.add(Box.createVerticalStrut(4));
+				addLeft(card, divider());
+				card.add(Box.createVerticalStrut(4));
+			}
+			addLeft(card, receiptRow(line));
+		}
+	}
+
+	/** One receipt line. The number keeps its full size; a long label shrinks, then is cut, before a number is. */
+	private JPanel receiptRow(Receipt.Line line) {
+		boolean sub = line.kind == Receipt.Kind.SUB;
+		boolean made = line.kind == Receipt.Kind.MADE;
+		JPanel row = new JPanel(new BorderLayout(8, 0));
+		row.setOpaque(false);
+		int height = sub ? 16 : 19;
+		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+		row.setPreferredSize(new Dimension(10, height));
+
+		JLabel label = text(line.label, sub ? Theme.FAINT : Theme.INK,
+				made ? Theme.SMALL_BOLD : (sub ? Theme.SMALL.deriveFont(10f) : Theme.SMALL));
+		label.setMinimumSize(new Dimension(0, label.getPreferredSize().height));
+		JPanel west = new JPanel();
+		west.setLayout(line.taxHelp ? new BoxLayout(west, BoxLayout.X_AXIS) : new BorderLayout());
+		west.setOpaque(false);
+		west.setBorder(BorderFactory.createEmptyBorder(0, sub ? 10 : 0, 0, 0));
+		if (line.taxHelp) {
+			Pill help = new Pill("?", Theme.MUTED, Theme.soft(Theme.MUTED), null);
+			help.setFont(Theme.SMALL_BOLD);
+			help.setToolTipText(GE_TAX_TIP);
+			label.setToolTipText(GE_TAX_TIP);
+			west.add(label);
+			west.add(Box.createHorizontalStrut(5));
+			west.add(help);
+			west.add(Box.createHorizontalGlue());
+		} else {
+			west.add(label, BorderLayout.CENTER);
+		}
+		row.add(west, BorderLayout.CENTER);
+
+		java.awt.Color color = sub ? Theme.FAINT : Theme.INK;
+		if (made) {
+			color = line.amount == null ? Theme.MUTED : (line.amount >= 0 ? Theme.UP : Theme.DOWN);
+		}
+		JLabel number = text(line.value, color, made ? Theme.NUM_BOLD : (sub ? Theme.NUM_SMALL.deriveFont(10f) : Theme.NUM_SMALL));
+		number.setHorizontalAlignment(SwingConstants.RIGHT);
+		// Shrink the number only when the label and number cannot share the row.
+		java.awt.Font base = number.getFont();
+		for (float size = base.getSize2D(); size > 8f
+				&& number.getPreferredSize().width + west.getPreferredSize().width + 8 > CONTENT_WIDTH; size -= 0.5f) {
+			number.setFont(base.deriveFont(size));
+		}
+		number.setMinimumSize(number.getPreferredSize());
+		row.add(number, BorderLayout.EAST);
+		return row;
 	}
 
 	/** A quantity row then a price-per-item row, or one dash row when that side never happened. */

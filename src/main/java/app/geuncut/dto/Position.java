@@ -46,4 +46,6 @@ public class Position {
 
 	@SerializedName("opened_at")
 	private final String openedAt;
+
+	private final HistoryBreakdown breakdown;
 }

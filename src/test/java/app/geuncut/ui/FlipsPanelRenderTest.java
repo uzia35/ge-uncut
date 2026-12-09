@@ -674,8 +674,9 @@ public class FlipsPanelRenderTest {
 		write(paint(panel), "panel-history-huge.png");
 		java.util.List<String> texts = new java.util.ArrayList<>();
 		collectAllLabelTexts(panel, texts);
-		assertEquals(4, texts.stream().filter("2,147,483,647"::equals).count());
-		assertEquals(2, texts.stream().filter("Price per item"::equals).count());
+		assertEquals(1, texts.stream().filter("2,147,483,647 × 2,147,483,647 avg"::equals).count());
+		assertEquals(1, texts.stream().filter("2,147,483,647 × 2,147,483,647"::equals).count());
+		assertNotNull(findLabel(panel, "−5,000,000"));
 		JLabel name = findLabel(panel, "Harmony island teleport (tablet)");
 		assertNotNull(name);
 		assertEquals("Harmony island teleport (tablet)", name.getToolTipText());
@@ -770,6 +771,41 @@ public class FlipsPanelRenderTest {
 		panel.showFlips(new Gson().fromJson("{\"flips\":[{\"item_id\":383,\"name\":\"Marlin\",\"buy_price\":1,"
 				+ "\"target_sell_price\":2,\"quantity\":1,\"news\":" + newsJson + "}]}", FlipsResponse.class).getFlips(), true);
 		return panel;
+	}
+
+	private static final String RECEIPT_JSON = "{\"completed\":[{\"id\":5,\"item_id\":849,\"item_name\":\"Willow longbow\","
+			+ "\"quantity\":18000,\"buy_price\":21,\"sold_qty\":18000,\"sold_avg_price\":28,\"realized_profit\":135099,"
+			+ "\"tax_paid\":43,\"closed_at\":\"2026-12-08T10:00:00\",\"breakdown\":{\"sales\":["
+			+ "{\"quantity\":12301,\"price\":19,\"tax_each\":0},{\"quantity\":5656,\"price\":49,\"tax_each\":0},"
+			+ "{\"quantity\":43,\"price\":53,\"tax_each\":1}],\"buys\":[{\"quantity\":18000,\"price\":21}],"
+			+ "\"tax_free_reason\":\"under_50\"}},"
+			+ "{\"id\":6,\"item_id\":1623,\"item_name\":\"Uncut diamond\",\"quantity\":100,\"buy_price\":2500,"
+			+ "\"sold_qty\":100,\"sold_avg_price\":2700,\"realized_profit\":14000,\"tax_paid\":5400,"
+			+ "\"closed_at\":\"2026-12-08T09:00:00\"},"
+			+ "{\"id\":7,\"item_id\":1601,\"item_name\":\"Diamond\",\"quantity\":2147483647,\"buy_price\":2147483647,"
+			+ "\"sold_qty\":2147483647,\"sold_avg_price\":1000,\"realized_profit\":-9000000000,\"tax_paid\":5000000,"
+			+ "\"closed_at\":\"2026-12-08T08:00:00\",\"breakdown\":{\"sales\":[{\"quantity\":2147483647,\"price\":1000,"
+			+ "\"tax_each\":20}],\"buys\":[{\"quantity\":2147483647,\"price\":2147483647}]}}]}";
+
+	@Test
+	public void flippedHistoryCardsShowTheReceiptAndNotTheRepeatedRows() throws Exception {
+		FlipsPanel panel = newPanel();
+		panel.showHistory(new Gson().fromJson(RECEIPT_JSON, PositionsResponse.class));
+		panel.selectTab("history");
+		write(paint(panel), "panel-history-receipt.png");
+		assertNotNull(findLabel(panel, "513,142"));
+		assertNotNull(findLabel(panel, "12,301 × 19"));
+		assertNotNull(findLabel(panel, "−378,000"));
+		assertNotNull(findLabel(panel, "17,957 under 50 gp"));
+		assertNotNull(findLabel(panel, "GE tax"));
+		assertNotNull(helpChipFor(panel, "2% of the sale price"));
+		assertNotNull(findLabel(panel, "Made"));
+		// The compact fallback card (no breakdown) and the huge loss both render without the old repetition.
+		assertNull(findLabel(panel, "Price per item"));
+		assertNull(findLabel(panel, "Tax paid"));
+		assertNotNull(findLabel(panel, "100 × 2,500"));
+		assertNotNull(findLabel(panel, "100 × 2,700 avg"));
+		assertNotNull(findLabel(panel, "Not a flip"));
 	}
 
 	@Test
