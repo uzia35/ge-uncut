@@ -756,8 +756,14 @@ public class FlipsPanelRenderTest {
 		assertEquals("Demand rising: 1.4× its usual volume", rising.getToolTipText());
 	}
 
+	private static final int[] ITEM_OPENS = { 0 };
+
 	private static FlipsPanel panelWithNews(String newsJson, java.util.List<String> opened) {
-		FlipsPanel panel = newPanel();
+		ITEM_OPENS[0] = 0;
+		Runnable noop = () -> {
+		};
+		FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), item -> ITEM_OPENS[0]++,
+				noopArchive, noopArchive, noopArchive);
 		panel.setOnOpenNews(opened::add);
 		panel.showFlips(new Gson().fromJson("{\"flips\":[{\"item_id\":383,\"name\":\"Marlin\",\"buy_price\":1,"
 				+ "\"target_sell_price\":2,\"quantity\":1,\"news\":" + newsJson + "}]}", FlipsResponse.class).getFlips(), true);
@@ -774,6 +780,7 @@ public class FlipsPanelRenderTest {
 		assertEquals("Read the news on geuncut.app - points up (80% confidence)", link.getToolTipText());
 		click(link);
 		assertEquals(java.util.Collections.singletonList("marlin-boost"), opened);
+		assertEquals("a news click must not also open the item page", 0, ITEM_OPENS[0]);
 	}
 
 	@Test
@@ -786,6 +793,7 @@ public class FlipsPanelRenderTest {
 		assertEquals("Recent news: points down (60% confidence)", plain.getToolTipText());
 		click(plain);
 		assertTrue(opened.isEmpty());
+		assertEquals(0, ITEM_OPENS[0]);
 	}
 
 	@Test

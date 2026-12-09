@@ -592,7 +592,7 @@ public class FlipsPanel extends PluginPanel {
 	}
 
 	public String selectedRisk() {
-		return riskPicker.selectedValue().toLowerCase();
+		return riskPicker.selectedValue().toLowerCase(java.util.Locale.ROOT);
 	}
 
 	public Long selectedCapital() {
@@ -964,7 +964,7 @@ public class FlipsPanel extends PluginPanel {
 				if (historyList.getComponentCount() > 0) {
 					historyList.add(Box.createVerticalStrut(10));
 				}
-				JLabel heading = text(label.toUpperCase(), Theme.MUTED, Theme.SECTION);
+				JLabel heading = text(label.toUpperCase(java.util.Locale.ROOT), Theme.MUTED, Theme.SECTION);
 				heading.setAlignmentX(Component.LEFT_ALIGNMENT);
 				heading.setBorder(BorderFactory.createEmptyBorder(0, 1, 4, 0));
 				historyList.add(heading);
@@ -1016,7 +1016,7 @@ public class FlipsPanel extends PluginPanel {
 		group.setBackground(Theme.SURFACE);
 		group.setAlignmentX(Component.LEFT_ALIGNMENT);
 		group.setBorder(BorderFactory.createEmptyBorder(topGap, 0, 0, 0));
-		JLabel heading = text(label.toUpperCase(), Theme.FAINT, Theme.SECTION);
+		JLabel heading = text(label.toUpperCase(java.util.Locale.ROOT), Theme.FAINT, Theme.SECTION);
 		heading.setAlignmentX(Component.LEFT_ALIGNMENT);
 		heading.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));
 		group.add(heading);
@@ -1520,12 +1520,13 @@ public class FlipsPanel extends PluginPanel {
 			setTooltipDeep(demand, demandTip(trend));
 			addLeft(card, demand);
 		}
+
+		// Added after clickable(): that installs the open-item click on everything already in the card.
+		clickable(card, flip.getItemId());
 		if (flip.getNews() != null) {
 			card.add(Box.createVerticalStrut(2));
 			addLeft(card, newsLine(flip.getNews()));
 		}
-
-		clickable(card, flip.getItemId());
 		card.add(Box.createVerticalStrut(8));
 		addLeft(card, textButton("Item details", () -> onOpenItem.accept(flip.getItemId())));
 		return card;
@@ -1561,7 +1562,7 @@ public class FlipsPanel extends PluginPanel {
 
 	/** "Demand rising: 1.4× its usual volume". */
 	static String demandTip(DemandTrend trend) {
-		String word = trend.getDirection().name().toLowerCase();
+		String word = trend.getDirection().name().toLowerCase(java.util.Locale.ROOT);
 		return "Demand " + word + (trend.getRatio() != null ? ": " + trimNum(trend.getRatio()) + "× its usual volume" : "");
 	}
 
@@ -1815,7 +1816,7 @@ public class FlipsPanel extends PluginPanel {
 		header.setBackground(Theme.SURFACE);
 		header.setAlignmentX(Component.LEFT_ALIGNMENT);
 		header.setBorder(BorderFactory.createEmptyBorder(2, 0, 7, 0));
-		header.add(text(title.toUpperCase(), Theme.FAINT, Theme.SECTION));
+		header.add(text(title.toUpperCase(java.util.Locale.ROOT), Theme.FAINT, Theme.SECTION));
 		return header;
 	}
 
