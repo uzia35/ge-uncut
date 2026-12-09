@@ -223,7 +223,7 @@ class MoversRotator extends JComponent {
 			}
 			g2.setFont(numberFont);
 			g2.setColor(pctColor);
-			int pctX = getWidth() - pctMetrics.stringWidth(row.pct);
+			int pctX = getWidth() - pctMetrics.stringWidth(row.pct) - 2;
 			g2.drawString(row.pct, pctX, rowY + ROW_HEIGHT / 2 + 4);
 			int nameWidth = pctX - NAME_GAP - TEXT_X;
 			Font nameFont = Theme.BODY;
