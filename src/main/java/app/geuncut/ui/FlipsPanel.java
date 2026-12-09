@@ -100,6 +100,7 @@ public class FlipsPanel extends PluginPanel {
 	private final JLabel historyUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private JPanel flipsRefreshRow;
 	private JPanel flipsSummary;
+	private String linkCode;
 	private final JPanel flipsLinkBox = new JPanel();
 	private final JLabel flipsPrompt = new JLabel("", SwingConstants.CENTER);
 	private final JButton flipsLinkButton = styledButton("Link account");
@@ -287,6 +288,7 @@ public class FlipsPanel extends PluginPanel {
 		syncOfferPercentEnabled();
 
 		syncSettingsSummary();
+		renderOffers();
 		selectTab("flips");
 		add(column, BorderLayout.NORTH);
 		setLinked(true);
@@ -354,6 +356,32 @@ public class FlipsPanel extends PluginPanel {
 		if (onTabOpen != null) {
 			onTabOpen.accept(key);
 		}
+	}
+
+	/** What the player has open in the panel, so a rebuilt panel (a theme change) can pick up where it was. */
+	public static final class View {
+		private final String tab;
+		private final boolean settingsOpen;
+		private final String linkCode;
+
+		private View(String tab, boolean settingsOpen, String linkCode) {
+			this.tab = tab;
+			this.settingsOpen = settingsOpen;
+			this.linkCode = linkCode;
+		}
+	}
+
+	public View view() {
+		return new View(activeTab, settingsBody.isVisible(), linkCode);
+	}
+
+	public void restore(View view) {
+		settingsBody.setVisible(view.settingsOpen);
+		syncSettingsSummary();
+		if (view.linkCode != null) {
+			showLinkCode(view.linkCode);
+		}
+		selectTab(view.tab);
 	}
 
 	public void setOnToggleTheme(Runnable onToggleTheme) {
@@ -530,7 +558,6 @@ public class FlipsPanel extends PluginPanel {
 		offersSection.setBorder(BorderFactory.createEmptyBorder(0, 0, 14, 0));
 		offersSection.add(sectionHeader("In your GE now"), BorderLayout.NORTH);
 		offersSection.add(wrapList(offersList), BorderLayout.CENTER);
-		offersSection.setVisible(false);
 		pane.add(offersSection);
 
 		webHint.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -765,7 +792,11 @@ public class FlipsPanel extends PluginPanel {
 			String name = lastOfferNames.getOrDefault(offer.getItemId(), "Item " + offer.getItemId());
 			addCard(offersList, offerCard(offer, name));
 		}
-		offersSection.setVisible(!bySlot.isEmpty());
+		if (bySlot.isEmpty()) {
+			JLabel none = text("Nothing in your GE right now", Theme.FAINT, Theme.SMALL);
+			none.setAlignmentX(Component.LEFT_ALIGNMENT);
+			offersList.add(none);
+		}
 		revalidate();
 		repaint();
 	}
@@ -1026,6 +1057,7 @@ public class FlipsPanel extends PluginPanel {
 	public void showFlips(List<Flip> flips, boolean linked) {
 		lastFlips = flips != null ? flips : Collections.emptyList();
 		promptShowing = false;
+		linkCode = null;
 		showFlipsPrompt(FLIPS_LINK_TEXT, "Link account");
 		setLinked(linked);
 		if (flipsRefreshRow != null) {
@@ -1081,6 +1113,7 @@ public class FlipsPanel extends PluginPanel {
 
 	public void showStatus(String message) {
 		promptShowing = true;
+		linkCode = null;
 		upsell.setVisible(false);
 		finderStatus.setVisible(true);
 		finderStatus.setText(message);
@@ -1096,6 +1129,7 @@ public class FlipsPanel extends PluginPanel {
 
 	public void showLinkPrompt() {
 		promptShowing = true;
+		linkCode = null;
 		setLinked(false);
 		upsell.setVisible(false);
 		finderStatus.setVisible(true);
@@ -1109,6 +1143,7 @@ public class FlipsPanel extends PluginPanel {
 	}
 
 	public void showLinkCode(String code) {
+		linkCode = code;
 		promptShowing = true;
 		upsell.setVisible(false);
 		finderStatus.setVisible(true);
@@ -1162,7 +1197,13 @@ public class FlipsPanel extends PluginPanel {
 	}
 
 	private JPanel buildSummary() {
-		JPanel row = new JPanel(new BorderLayout(8, 0));
+		// Capped at its own current height, not the height it had when built: the record line starts empty.
+		JPanel row = new JPanel(new BorderLayout(8, 0)) {
+			@Override
+			public Dimension getMaximumSize() {
+				return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+			}
+		};
 		row.setBackground(Theme.SURFACE);
 		row.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -1181,7 +1222,6 @@ public class FlipsPanel extends PluginPanel {
 			total.add(part);
 		}
 		row.add(total, BorderLayout.EAST);
-		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
 		return row;
 	}
 

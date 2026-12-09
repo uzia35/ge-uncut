@@ -5,6 +5,7 @@ import java.awt.Font;
 import java.awt.FontFormatException;
 import java.io.IOException;
 import java.io.InputStream;
+import net.runelite.client.ui.ColorScheme;
 
 final class Theme {
 	private Theme() {
@@ -43,31 +44,33 @@ final class Theme {
 	static void apply(Mode target) {
 		mode = target;
 		if (target == Mode.LIGHT) {
-			SURFACE = new Color(0xF4, 0xF4, 0xF3);
-			RAISED = new Color(0xFF, 0xFF, 0xFF);
-			HOVER = new Color(0xEC, 0xEC, 0xEA);
-			LINE = new Color(0xE4, 0xE4, 0xE1);
-			LINE_STRONG = new Color(0xD2, 0xD2, 0xCE);
-			INK = new Color(0x14, 0x15, 0x1A);
+			// A soft grey ground, closer to RuneLite's dark frame than white, with slightly lighter cards.
+			SURFACE = new Color(0xCC, 0xCC, 0xCE);
+			RAISED = new Color(0xDA, 0xDA, 0xDC);
+			HOVER = new Color(0xE3, 0xE3, 0xE5);
+			LINE = new Color(0xBC, 0xBC, 0xBF);
+			LINE_STRONG = new Color(0xA6, 0xA6, 0xAA);
+			INK = new Color(0x1B, 0x1C, 0x20);
 			WHITE = new Color(0x0A, 0x0B, 0x0F);
-			MUTED = new Color(0x49, 0x4C, 0x57);
-			FAINT = new Color(0x6B, 0x6E, 0x7A);
-			UP = new Color(0x2E, 0x6F, 0x4C);
-			DOWN = new Color(0xA8, 0x43, 0x3B);
-			AMBER = new Color(0x8A, 0x69, 0x3A);
-			INFO = new Color(0x3F, 0x67, 0x91);
-			LINKED = new Color(0x5E, 0x91, 0x70);
-			KNOB_INK = new Color(0xFF, 0xFF, 0xFF);
+			MUTED = new Color(0x3A, 0x3C, 0x45);
+			FAINT = new Color(0x4A, 0x4D, 0x58);
+			UP = new Color(0x1C, 0x57, 0x38);
+			DOWN = new Color(0x8F, 0x2F, 0x28);
+			AMBER = new Color(0x7A, 0x5A, 0x2B);
+			INFO = new Color(0x2F, 0x55, 0x80);
+			LINKED = new Color(0x3F, 0x7B, 0x55);
+			KNOB_INK = new Color(0xF0, 0xF0, 0xF2);
 		} else {
-			SURFACE = new Color(0x14, 0x14, 0x14);
-			RAISED = new Color(0x1E, 0x1E, 0x1E);
-			HOVER = new Color(0x2A, 0x2A, 0x2A);
-			LINE = new Color(0x2E, 0x2E, 0x2E);
-			LINE_STRONG = new Color(0x3E, 0x3E, 0x3E);
-			INK = new Color(0xED, 0xED, 0xF0);
+			// RuneLite's own panel greys (ColorScheme), so the panel blends with other plugins' panels.
+			SURFACE = ColorScheme.DARK_GRAY_COLOR;
+			RAISED = ColorScheme.DARKER_GRAY_COLOR;
+			HOVER = ColorScheme.DARKER_GRAY_HOVER_COLOR;
+			LINE = ColorScheme.BORDER_COLOR;
+			LINE_STRONG = ColorScheme.MEDIUM_GRAY_COLOR;
+			INK = ColorScheme.TEXT_COLOR;
 			WHITE = new Color(0xFF, 0xFF, 0xFF);
-			MUTED = new Color(0xC2, 0xC2, 0xCA);
-			FAINT = new Color(0x9A, 0x9A, 0xA4);
+			MUTED = ColorScheme.LIGHT_GRAY_COLOR;
+			FAINT = new Color(0x8C, 0x8C, 0x8C);
 			UP = new Color(0x9C, 0xC5, 0xA8);
 			DOWN = new Color(0xD6, 0x9A, 0x93);
 			AMBER = new Color(0xC4, 0xA5, 0x7A);

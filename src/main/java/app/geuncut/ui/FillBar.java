@@ -23,7 +23,7 @@ class FillBar extends JComponent {
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		int w = getWidth();
 		int h = getHeight();
-		g2.setColor(Theme.LINE);
+		g2.setColor(Theme.LINE_STRONG);
 		g2.fillRoundRect(0, 0, w, h, h, h);
 		int fillWidth = (int) Math.round(w * fraction);
 		if (fillWidth > 0) {

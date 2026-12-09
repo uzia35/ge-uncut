@@ -318,6 +318,36 @@ public class GeUncutPlugin extends Plugin {
 		clientToolbar.addNavigation(navButton);
 	}
 
+	/**
+	 * Swing colours are fixed when a panel is built, so a theme change builds a new one. It carries over what
+	 * was open (sidebar, tab, Settings fold, link code) and the game-driven state, so it looks like a recolour.
+	 */
+	private void rethemePanel() {
+		boolean wasOpen = panel.isShowing();
+		FlipsPanel.View view = panel.view();
+		clientToolbar.removeNavigation(navButton);
+		installPanel();
+		panel.restore(view);
+		if (wasOpen) {
+			clientToolbar.openPanel(navButton);
+		}
+		clientThread.invokeLater(() -> {
+			boolean loggedIn = client.getGameState() == GameState.LOGGED_IN;
+			long hash = loggedIn ? client.getAccountHash() : -1;
+			FlipsPanel target = panel;
+			SwingUtilities.invokeLater(() -> {
+				target.setGameActive(loggedIn);
+				if (hash != -1) {
+					target.setLoggedInAccount(Long.toString(hash));
+				}
+			});
+			pushOffers();
+		});
+		refreshFlips();
+		refreshMovers();
+		refreshPositions();
+	}
+
 	/** Flips the same "Light mode" setting as RuneLite's config panel; onConfigChanged re-themes the panel. */
 	private void toggleLightMode() {
 		flipLightMode(configManager, config);
@@ -346,13 +376,7 @@ public class GeUncutPlugin extends Plugin {
 		if (!"lightMode".equals(event.getKey())) {
 			return;
 		}
-		SwingUtilities.invokeLater(() -> {
-			clientToolbar.removeNavigation(navButton);
-			installPanel();
-			refreshFlips();
-			refreshMovers();
-			refreshPositions();
-		});
+		SwingUtilities.invokeLater(this::rethemePanel);
 	}
 
 	@Override

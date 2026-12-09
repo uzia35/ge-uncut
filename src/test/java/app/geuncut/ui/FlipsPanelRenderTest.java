@@ -364,10 +364,12 @@ public class FlipsPanelRenderTest {
 				JComponent toggle = findToggle(panel);
 				assertNotNull(toggle);
 				assertEquals(light ? "Dark mode" : "Light mode", toggle.getToolTipText());
-				for (MouseListener listener : toggle.getMouseListeners()) {
-					listener.mouseClicked(new MouseEvent(toggle, MouseEvent.MOUSE_CLICKED, 0L, 0, 1, 1, 1, false));
-				}
-				assertEquals(1, clicks[0]);
+				AbstractButton button = (AbstractButton) toggle;
+				assertEquals(light ? "Dark mode" : "Light mode", button.getAccessibleContext().getAccessibleName());
+				assertTrue(button.isFocusable());
+				button.doClick(0);
+				button.doClick(0);
+				assertEquals("a double-click flips the theme once", 1, clicks[0]);
 
 				// The header must hold logo, name, "Not linked", Link and the toggle inside the 205px content width with a gap to spare.
 				panel.setLinked(false);
@@ -384,6 +386,69 @@ public class FlipsPanelRenderTest {
 		} finally {
 			FlipsPanel.applyTheme(false);
 		}
+	}
+
+	@Test
+	public void rebuiltPanelPicksUpTabSettingsAndLinkCodeAndOffers() throws Exception {
+		FlipsPanel old = newPanel();
+		old.showActiveFlips(new Gson().fromJson("{\"summary\":{\"flips\":3}}", PositionsResponse.class));
+		old.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), false);
+		old.selectTab("movers");
+		click(findLabel(old, "Settings"));
+		old.showLinkCode("ABCD-1234");
+		FlipsPanel.View view = old.view();
+
+		// What the plugin does on a theme change: a new panel, the view restored, offers pushed again.
+		FlipsPanel.applyTheme(true);
+		try {
+			FlipsPanel fresh = newPanel();
+			fresh.restore(view);
+			fresh.showOffers(java.util.Collections.singletonList(
+					offer(0, 22124, "buy", "buying", 5, 10, 100, 500)),
+					java.util.Collections.singletonMap(22124, "Superior dragon bones"));
+			assertEquals("movers", fresh.activeTab());
+			java.lang.reflect.Field bodyField = FlipsPanel.class.getDeclaredField("settingsBody");
+			bodyField.setAccessible(true);
+			assertTrue("the Settings fold stays open", ((Component) bodyField.get(fresh)).isVisible());
+			assertNotNull("the link code stays up", findLabelContaining(fresh, "ABCD-1234"));
+			assertNotNull(findLabel(fresh, "Superior dragon bones"));
+			assertNotNull(findLabelStarting(fresh, "Slot 1 · Buying"));
+		} finally {
+			FlipsPanel.applyTheme(false);
+		}
+	}
+
+	@Test
+	public void summaryRowGrowsToHoldItsRecordLineAtAnyFont() throws Exception {
+		FlipsPanel panel = newPanel();
+		panel.showActiveFlips(new Gson().fromJson("{\"summary\":{\"total_realized\":21400000,"
+				+ "\"today_realized\":638000,\"flips\":80,\"win_rate\":71.0}}", PositionsResponse.class));
+		panel.selectTab("flips");
+		paint(panel);
+		JLabel record = findLabel(panel, "80 flips · 71% won");
+		assertNotNull(record);
+		JLabel allTime = findLabel(panel, "+21.4M");
+		assertNotNull(allTime);
+		Component row = record.getParent().getParent();
+		assertTrue("record line is clipped: label " + record.getY() + "+" + record.getHeight()
+				+ " in column " + record.getParent().getHeight(),
+				record.getY() + record.getHeight() <= record.getParent().getHeight());
+		assertTrue(row.getHeight() >= record.getParent().getHeight());
+		assertTrue(row.getMaximumSize().height >= record.getParent().getPreferredSize().height);
+		write(paint(panel), "panel-summary-real.png");
+	}
+
+	@Test
+	public void emptyGeShowsTheHeadingWithAQuietLine() {
+		FlipsPanel panel = newPanel();
+		assertNotNull(findLabel(panel, "IN YOUR GE NOW"));
+		assertNotNull(findLabel(panel, "Nothing in your GE right now"));
+		panel.showOffers(java.util.Collections.singletonList(
+				offer(0, 22124, "buy", "buying", 5, 10, 100, 500)),
+				java.util.Collections.singletonMap(22124, "Dragon bones"));
+		assertNull(findLabel(panel, "Nothing in your GE right now"));
+		panel.showOffers(java.util.Collections.emptyList(), java.util.Collections.emptyMap());
+		assertNotNull(findLabel(panel, "Nothing in your GE right now"));
 	}
 
 	@Test
@@ -1124,7 +1189,7 @@ public class FlipsPanelRenderTest {
 			panel.showFlips(response.getFlips(), true);
 			BufferedImage light = paint(panel);
 			write(light, "panel-light.png");
-			assertTrue("light surface should be bright", new Color(light.getRGB(4, 4)).getRed() > 0xC0);
+			assertTrue("light surface is a soft grey, not white", new Color(light.getRGB(4, 4)).getRed() > 0xB0 && new Color(light.getRGB(4, 4)).getRed() < 0xE0);
 		} finally {
 			FlipsPanel.applyTheme(false);
 		}
