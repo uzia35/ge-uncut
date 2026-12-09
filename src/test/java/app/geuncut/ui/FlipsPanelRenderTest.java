@@ -738,7 +738,7 @@ public class FlipsPanelRenderTest {
 		FlipsPanel panel = newPanel();
 		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
 		java.util.List<app.geuncut.dto.Flip> flips = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips();
-		assertEquals("▶", FlipsPanel.demandSymbol(flips.get(0).getDemandTrend()));
+		assertEquals("–", FlipsPanel.demandSymbol(flips.get(0).getDemandTrend()));
 		assertEquals("▲", FlipsPanel.demandSymbol(flips.get(1).getDemandTrend()));
 		assertEquals("Demand steady: 0.8× its usual volume", FlipsPanel.demandTip(flips.get(0).getDemandTrend()));
 		assertEquals("Demand rising: 1.4× its usual volume", FlipsPanel.demandTip(flips.get(1).getDemandTrend()));
@@ -781,6 +781,47 @@ public class FlipsPanelRenderTest {
 		click(link);
 		assertEquals(java.util.Collections.singletonList("marlin-boost"), opened);
 		assertEquals("a news click must not also open the item page", 0, ITEM_OPENS[0]);
+	}
+
+	@Test
+	public void newsHeadlineIsOneLineAndLinksWhenItHasASlug() {
+		java.util.List<String> opened = new java.util.ArrayList<>();
+		FlipsPanel panel = panelWithNews("{\"direction\":\"up\",\"article_slug\":\"marlin-boost\","
+				+ "\"article_title\":\"Marlin demand up\"}", opened);
+		JLabel link = findLabel(panel, "News: Marlin demand up ↗");
+		assertNotNull(link);
+		assertEquals("<html>Marlin demand up<br>Read it on geuncut.app</html>", link.getToolTipText());
+		assertEquals(java.awt.Cursor.HAND_CURSOR, link.getCursor().getType());
+		click(link);
+		assertEquals(java.util.Collections.singletonList("marlin-boost"), opened);
+		assertEquals(0, ITEM_OPENS[0]);
+	}
+
+	@Test
+	public void newsHeadlineWithoutASlugIsNotClickable() {
+		java.util.List<String> opened = new java.util.ArrayList<>();
+		FlipsPanel panel = panelWithNews("{\"article_title\":\"Marlin <demand> & more\"}", opened);
+		JLabel plain = findLabel(panel, "News: Marlin <demand> & more");
+		assertNotNull(plain);
+		assertEquals("<html>Marlin &lt;demand&gt; &amp; more</html>", plain.getToolTipText());
+		click(plain);
+		assertTrue(opened.isEmpty());
+		assertEquals(0, ITEM_OPENS[0]);
+	}
+
+	@Test
+	public void newsArrowGoesBeforeTheTitleIsCut() {
+		java.awt.FontMetrics metrics = new JLabel().getFontMetrics(Theme.SMALL);
+		app.geuncut.dto.NewsSignal news = app.geuncut.dto.NewsSignal.builder()
+				.articleSlug("s").articleTitle("A fairly long headline about prices").build();
+		String base = "News: A fairly long headline about prices";
+		int withArrow = metrics.stringWidth(base + " ↗");
+		assertEquals(base + " ↗", FlipsPanel.newsText(news, withArrow, metrics));
+		assertEquals(base, FlipsPanel.newsText(news, withArrow - 1, metrics));
+		assertEquals("a title that never fits is left to the label's ellipsis", base, FlipsPanel.newsText(news, 20, metrics));
+		assertEquals("Recent news ↗", FlipsPanel.newsText(
+				app.geuncut.dto.NewsSignal.builder().articleSlug("s").articleTitle("  ").build(), 200, metrics));
+		assertEquals("Recent news", FlipsPanel.newsText(app.geuncut.dto.NewsSignal.builder().build(), 200, metrics));
 	}
 
 	@Test

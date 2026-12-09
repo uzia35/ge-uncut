@@ -12,4 +12,7 @@ public class NewsSignal {
 
 	@SerializedName("article_slug")
 	private final String articleSlug;
+
+	@SerializedName("article_title")
+	private final String articleTitle;
 }

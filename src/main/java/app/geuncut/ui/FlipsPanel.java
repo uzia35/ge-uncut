@@ -1532,7 +1532,7 @@ public class FlipsPanel extends PluginPanel {
 		return card;
 	}
 
-	/** ▲ rising, ▼ falling, ▶ steady; null when the demand is unknown. */
+	/** ▲ rising, ▼ falling, – steady; null when the demand is unknown. */
 	static String demandSymbol(DemandTrend trend) {
 		if (trend == null || trend.getDirection() == null) {
 			return null;
@@ -1543,7 +1543,7 @@ public class FlipsPanel extends PluginPanel {
 			case FALLING:
 				return "▼";
 			case STEADY:
-				return "▶";
+				return "–";
 			default:
 				return null;
 		}
@@ -1566,12 +1566,17 @@ public class FlipsPanel extends PluginPanel {
 		return "Demand " + word + (trend.getRatio() != null ? ": " + trimNum(trend.getRatio()) + "× its usual volume" : "");
 	}
 
-	/** A link to the article when the server named one, otherwise the same words as plain text. */
+	/**
+	 * The news headline on one line ("News: Title"), a link to the article when the server named one. The
+	 * label shrinks with an ellipsis; the arrow is dropped before the title is cut.
+	 */
 	private JLabel newsLine(app.geuncut.dto.NewsSignal news) {
 		String slug = news.getArticleSlug();
 		boolean linked = slug != null && !slug.isEmpty();
-		JLabel label = text(linked ? "Recent news ↗" : "Recent news", Theme.FAINT, Theme.SMALL);
+		JLabel label = text("", Theme.FAINT, Theme.SMALL);
+		label.setText(newsText(news, CONTENT_WIDTH, label.getFontMetrics(label.getFont())));
 		label.setToolTipText(newsTip(news, linked));
+		label.setMinimumSize(new Dimension(0, label.getPreferredSize().height));
 		if (linked) {
 			java.awt.Font plain = label.getFont();
 			java.awt.Font underlined = plain.deriveFont(java.util.Collections.singletonMap(
@@ -1597,7 +1602,23 @@ public class FlipsPanel extends PluginPanel {
 		return label;
 	}
 
+	/** "News: Title ↗" when it fits, "News: Title" when only the arrow does not, "Recent news" without a title. */
+	static String newsText(app.geuncut.dto.NewsSignal news, int available, java.awt.FontMetrics metrics) {
+		boolean linked = news.getArticleSlug() != null && !news.getArticleSlug().isEmpty();
+		String title = news.getArticleTitle() == null ? "" : news.getArticleTitle().trim();
+		if (title.isEmpty()) {
+			return linked ? "Recent news ↗" : "Recent news";
+		}
+		String text = "News: " + title;
+		return linked && metrics.stringWidth(text + " ↗") <= available ? text + " ↗" : text;
+	}
+
 	static String newsTip(app.geuncut.dto.NewsSignal news, boolean linked) {
+		String title = news.getArticleTitle() == null ? "" : news.getArticleTitle().trim();
+		if (!title.isEmpty()) {
+			String safe = title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+			return "<html>" + safe + (linked ? "<br>Read it on geuncut.app" : "") + "</html>";
+		}
 		String tip = linked ? "Read the news on geuncut.app" : "Recent news";
 		if (news.getDirection() != null) {
 			tip += (linked ? " - " : ": ") + "points " + news.getDirection();
