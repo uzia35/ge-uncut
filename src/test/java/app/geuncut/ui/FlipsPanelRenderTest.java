@@ -809,6 +809,80 @@ public class FlipsPanelRenderTest {
 	}
 
 	@Test
+	public void aReceiptThatCannotBeBuiltFallsBackToTheOldRowsAndOtherRowsAreUntouched() {
+		FlipsPanel panel = newPanel();
+		panel.receiptBuilder = position -> {
+			if (position.getId() == 5) {
+				throw new IllegalStateException("bad breakdown");
+			}
+			return Receipt.of(position);
+		};
+		String json = "{\"completed\":[{\"id\":5,\"item_id\":849,\"item_name\":\"Willow longbow\",\"quantity\":18000,"
+				+ "\"buy_price\":21,\"sold_qty\":18000,\"sold_avg_price\":28,\"realized_profit\":135099,\"tax_paid\":43,"
+				+ "\"closed_at\":\"2026-12-08T10:00:00\"},{\"id\":6,\"item_id\":1623,\"item_name\":\"Uncut diamond\","
+				+ "\"quantity\":100,\"buy_price\":2500,\"sold_qty\":100,\"sold_avg_price\":2700,\"realized_profit\":14000,"
+				+ "\"tax_paid\":5400,\"closed_at\":\"2026-12-08T09:00:00\"}]}";
+		panel.showHistory(new Gson().fromJson(json, PositionsResponse.class));
+		assertNotNull("the failing row still renders", findLabel(panel, "Willow longbow"));
+		assertNotNull("with the previous rows", findLabel(panel, "Tax paid"));
+		assertNotNull(findLabel(panel, "Price per item"));
+		java.util.List<JLabel> taxHeadings = new java.util.ArrayList<>();
+		collectLabels(panel, "GE tax", taxHeadings);
+		assertEquals("only the healthy row has a GE tax receipt line", 1, taxHeadings.size());
+		java.util.List<JLabel> made = new java.util.ArrayList<>();
+		collectLabels(panel, "Made", made);
+		assertEquals("the other row shows its receipt", 1, made.size());
+		assertNotNull(findLabel(panel, "100 × 2,500"));
+	}
+
+	/** Every number in the panel must be given at least the width it needs, inside its parent. */
+	private static void assertNoNumberIsClipped(Component component, java.util.List<String> problems) {
+		if (component instanceof JLabel && component.isVisible()) {
+			JLabel label = (JLabel) component;
+			if (label.getFont().getFamily().equals(Theme.NUM_SMALL.getFamily()) && label.getText() != null
+					&& !label.getText().isEmpty() && label.getParent() != null) {
+				if (label.getWidth() < label.getPreferredSize().width
+						|| label.getX() + label.getWidth() > label.getParent().getWidth()) {
+					problems.add(label.getText() + " got " + label.getWidth() + " needs " + label.getPreferredSize().width);
+				}
+			}
+		}
+		if (component instanceof Container) {
+			for (Component child : ((Container) component).getComponents()) {
+				assertNoNumberIsClipped(child, problems);
+			}
+		}
+	}
+
+	@Test
+	public void longNumbersAreNeverClippedOnAnyTab() throws Exception {
+		FlipsPanel panel = newPanel();
+		panel.setLoggedInAccount("mine");
+		panel.showActiveFlips(new Gson().fromJson("{\"summary\":{\"total_realized\":2147483647000,\"today_realized\":-2147483647,"
+				+ "\"flips\":99999,\"win_rate\":71.0},\"positions\":[{\"id\":1,\"item_id\":22124,\"item_name\":\"Superior dragon bones\","
+				+ "\"account_hash\":\"mine\",\"quantity\":2147483647,\"buy_price\":2147483647}]}", PositionsResponse.class));
+		panel.showOffers(java.util.Arrays.asList(
+				offer(0, 22124, "sell", "selling", 2147483647, 2147483647, 2147483647L, 4_000_000_000_000L),
+				offer(1, 536, "buy", "buying", 2147483647, 2147483647, 2147483647L, 4_000_000_000_000L)),
+				java.util.Map.of(22124, "Superior dragon bones", 536, "Dragon bones"));
+		panel.showFlips(new Gson().fromJson("{\"flips\":[{\"item_id\":1623,\"name\":\"Uncut diamond with a very long name\","
+				+ "\"buy_price\":2147483647,\"target_sell_price\":2147483647,\"quantity\":2147483647,"
+				+ "\"total_profit\":2147483647000,\"profit_per_item\":2147483647,\"roi_per_day\":1234.5,"
+				+ "\"demand_trend\":{\"direction\":\"rising\",\"ratio\":1234.5}}]}", FlipsResponse.class).getFlips(), true);
+		panel.showHistory(new Gson().fromJson(RECEIPT_JSON.replace("12301", "2147483647")
+				.replace("\"quantity\":18000,\"price\":21", "\"quantity\":2147483647,\"price\":2147483647"),
+				PositionsResponse.class));
+		panel.showMovers(new Gson().fromJson(MOVERS_JSON, app.geuncut.dto.Movers.class));
+		java.util.List<String> problems = new java.util.ArrayList<>();
+		for (String tab : new String[] { "flips", "finder", "movers", "history" }) {
+			panel.selectTab(tab);
+			paint(panel);
+			assertNoNumberIsClipped(panel, problems);
+		}
+		assertTrue("clipped numbers: " + problems, problems.isEmpty());
+	}
+
+	@Test
 	public void newsWithASlugIsALinkThatOpensTheArticle() {
 		java.util.List<String> opened = new java.util.ArrayList<>();
 		FlipsPanel panel = panelWithNews("{\"direction\":\"up\",\"confidence\":80,\"article_slug\":\"marlin-boost\"}", opened);

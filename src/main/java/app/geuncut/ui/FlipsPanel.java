@@ -43,10 +43,15 @@ import app.geuncut.dto.Position;
 import app.geuncut.dto.PositionsResponse;
 import app.geuncut.dto.PositionsSummary;
 import app.geuncut.dto.ScanRequest;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.util.ImageUtil;
 
+@Slf4j
 public class FlipsPanel extends PluginPanel {
+	/** Builds a flipped card's receipt lines; replaceable so a test can make it fail. */
+	java.util.function.Function<Position, List<Receipt.Line>> receiptBuilder = Receipt::of;
+
 	private static final NumberFormat GP = NumberFormat.getIntegerInstance();
 
 	private static final int CONTENT_WIDTH = PANEL_WIDTH - 42;
@@ -1501,7 +1506,8 @@ public class FlipsPanel extends PluginPanel {
 		head.setAlignmentX(Component.LEFT_ALIGNMENT);
 		head.add(icon(flip.getItemId(), flip.getName(), 26), BorderLayout.WEST);
 		JLabel profit = text("+" + shortGp(flip.getTotalProfit()), Theme.UP, Theme.NUM_BOLD);
-		head.add(nameLabel(flip.getName(), CONTENT_WIDTH - 26 - 16 - profit.getPreferredSize().width), BorderLayout.CENTER);
+		head.add(nameLabel(flip.getName(), CONTENT_WIDTH - 26 - 18 - profit.getPreferredSize().width), BorderLayout.CENTER);
+		profit.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, VALUE_INSET));
 		head.add(profit, BorderLayout.EAST);
 		card.add(head);
 		card.add(Box.createVerticalStrut(8));
@@ -1678,14 +1684,35 @@ public class FlipsPanel extends PluginPanel {
 		return line;
 	}
 
+	private static final int MIN_LABEL_PX = 40;
+	private static final int VALUE_INSET = 2;
+
+	/**
+	 * Gives a value the same breathing room on its right as the labels have on their left and keeps every
+	 * digit: the label beside it is cut with an ellipsis first (it sits in the stretchy part of the row), and
+	 * the number's font only shrinks when even a short label would not fit next to it.
+	 */
+	static void fitValue(JLabel number, int labelPx) {
+		number.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, VALUE_INSET));
+		java.awt.Font base = number.getFont();
+		for (float size = base.getSize2D(); size > 8f
+				&& number.getPreferredSize().width + labelPx + 8 > CONTENT_WIDTH; size -= 0.5f) {
+			number.setFont(base.deriveFont(size));
+		}
+		number.setMinimumSize(number.getPreferredSize());
+	}
+
 	private JPanel detailRow(String label, String value, java.awt.Color valueColor) {
 		JPanel row = new JPanel(new BorderLayout(8, 0));
 		row.setOpaque(false);
 		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 19));
 		row.setPreferredSize(new Dimension(10, 19));
-		row.add(text(label, Theme.INK, Theme.SMALL), BorderLayout.WEST);
+		JLabel name = text(label, Theme.INK, Theme.SMALL);
+		name.setMinimumSize(new Dimension(0, name.getPreferredSize().height));
+		row.add(name, BorderLayout.CENTER);
 		JLabel number = text(value, valueColor, Theme.NUM_SMALL);
 		number.setHorizontalAlignment(SwingConstants.RIGHT);
+		fitValue(number, Math.min(name.getPreferredSize().width, MIN_LABEL_PX));
 		row.add(number, BorderLayout.EAST);
 		return row;
 	}
@@ -1700,9 +1727,7 @@ public class FlipsPanel extends PluginPanel {
 		String when = position.getClosedAt() != null ? position.getClosedAt() : position.getOpenedAt();
 		RoundedPanel card = historyCardShell(position.getItemId(), position.getName(), flipped, when,
 				flipped ? position.getRealizedProfit() : null);
-		if (flipped && !restorable) {
-			addReceipt(card, position);
-		} else {
+		if (!(flipped && !restorable && addReceipt(card, position))) {
 			addTradeRows(card, "Bought", position.getQuantity(), position.getBuyPrice());
 			long soldQty = position.getSoldQty() != null && position.getSoldQty() > 0
 					? position.getSoldQty() : position.getQuantity();
@@ -1729,15 +1754,29 @@ public class FlipsPanel extends PluginPanel {
 	private static final String GE_TAX_TIP =
 			"GE tax is 2% of the sale price per item, rounded down. Items sold under 50 gp pay none.";
 
-	private void addReceipt(RoundedPanel card, Position position) {
-		for (Receipt.Line line : Receipt.of(position)) {
-			if (line.kind == Receipt.Kind.MADE) {
-				card.add(Box.createVerticalStrut(4));
-				addLeft(card, divider());
-				card.add(Box.createVerticalStrut(4));
+	/**
+	 * Adds the receipt, or nothing and false if building it failed, so the caller can draw the previous
+	 * rows instead. Every row is built before any is added: a failure never leaves half a receipt.
+	 */
+	private boolean addReceipt(RoundedPanel card, Position position) {
+		List<JComponent> rows = new ArrayList<>();
+		try {
+			for (Receipt.Line line : receiptBuilder.apply(position)) {
+				if (line.kind == Receipt.Kind.MADE) {
+					rows.add((JComponent) Box.createVerticalStrut(4));
+					rows.add(divider());
+					rows.add((JComponent) Box.createVerticalStrut(4));
+				}
+				rows.add(receiptRow(line));
 			}
-			addLeft(card, receiptRow(line));
+		} catch (RuntimeException failure) {
+			log.warn("event=history_receipt_failed position={} reason=\"{}\"", position.getId(), failure.toString());
+			return false;
 		}
+		for (JComponent row : rows) {
+			addLeft(card, row);
+		}
+		return true;
 	}
 
 	/** One receipt line. The number keeps its full size; a long label shrinks, then is cut, before a number is. */
@@ -1777,13 +1816,7 @@ public class FlipsPanel extends PluginPanel {
 		}
 		JLabel number = text(line.value, color, made ? Theme.NUM_BOLD : (sub ? Theme.NUM_SMALL.deriveFont(10f) : Theme.NUM_SMALL));
 		number.setHorizontalAlignment(SwingConstants.RIGHT);
-		// Shrink the number only when the label and number cannot share the row.
-		java.awt.Font base = number.getFont();
-		for (float size = base.getSize2D(); size > 8f
-				&& number.getPreferredSize().width + west.getPreferredSize().width + 8 > CONTENT_WIDTH; size -= 0.5f) {
-			number.setFont(base.deriveFont(size));
-		}
-		number.setMinimumSize(number.getPreferredSize());
+		fitValue(number, Math.min(west.getPreferredSize().width, MIN_LABEL_PX));
 		row.add(number, BorderLayout.EAST);
 		return row;
 	}
@@ -1830,7 +1863,7 @@ public class FlipsPanel extends PluginPanel {
 		nameCol.setLayout(new BoxLayout(nameCol, BoxLayout.Y_AXIS));
 		JLabel madeLabel = made == null ? text("—", Theme.MUTED, Theme.NUM_BOLD)
 				: text(pnlText(made), made >= 0 ? Theme.UP : Theme.DOWN, Theme.NUM_BOLD);
-		JLabel nameHead = nameLabel(name, CONTENT_WIDTH - 26 - 16 - madeLabel.getPreferredSize().width);
+		JLabel nameHead = nameLabel(name, CONTENT_WIDTH - 26 - 18 - madeLabel.getPreferredSize().width);
 		nameHead.setAlignmentX(Component.LEFT_ALIGNMENT);
 		nameCol.add(nameHead);
 		String ago = agoText(when);
@@ -1840,6 +1873,7 @@ public class FlipsPanel extends PluginPanel {
 		sub.setAlignmentX(Component.LEFT_ALIGNMENT);
 		nameCol.add(sub);
 		head.add(nameCol, BorderLayout.CENTER);
+		madeLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, VALUE_INSET));
 		head.add(madeLabel, BorderLayout.EAST);
 		card.add(head);
 		card.add(Box.createVerticalStrut(8));
