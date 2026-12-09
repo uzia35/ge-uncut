@@ -910,42 +910,6 @@ public class FlipsPanel extends PluginPanel {
 		accountBadge.setVisible(text != null);
 	}
 
-	private boolean hasUntaggedRows() {
-		for (Position position : lastPositions) {
-			if (position.getAccountHash() == null) {
-				return true;
-			}
-		}
-		PositionsResponse response = historyResponse;
-		if (response == null) {
-			return false;
-		}
-		if (response.getArchivedSells() != null) {
-			for (ArchivedSell sale : response.getArchivedSells()) {
-				if (sale.getAccountHash() == null) {
-					return true;
-				}
-			}
-		}
-		if (response.getMarginChecks() != null) {
-			for (MarginCheck check : response.getMarginChecks()) {
-				if (check.getAccountHash() == null) {
-					return true;
-				}
-			}
-		}
-		for (List<Position> group : java.util.Arrays.asList(
-				response.getCompleted() != null ? response.getCompleted() : Collections.<Position>emptyList(),
-				response.getPositions() != null ? response.getPositions() : Collections.<Position>emptyList())) {
-			for (Position position : group) {
-				if (position.getAccountHash() == null) {
-					return true;
-				}
-			}
-		}
-		return false;
-	}
-
 	private List<String> accountOrder() {
 		java.util.TreeSet<String> seen = new java.util.TreeSet<>();
 		for (Position position : lastPositions) {
