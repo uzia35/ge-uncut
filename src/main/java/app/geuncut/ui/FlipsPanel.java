@@ -94,6 +94,8 @@ public class FlipsPanel extends PluginPanel {
 	private PositionsResponse historyResponse;
 	private int historyVisible = HISTORY_PAGE;
 	private java.util.function.Consumer<String> onTabOpen;
+	private Runnable onToggleTheme = () -> {
+	};
 	private final JLabel flipsUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private final JLabel historyUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private JPanel flipsRefreshRow;
@@ -352,6 +354,10 @@ public class FlipsPanel extends PluginPanel {
 		if (onTabOpen != null) {
 			onTabOpen.accept(key);
 		}
+	}
+
+	public void setOnToggleTheme(Runnable onToggleTheme) {
+		this.onToggleTheme = onToggleTheme;
 	}
 
 	public void setOnTabOpen(java.util.function.Consumer<String> onTabOpen) {
@@ -1122,11 +1128,11 @@ public class FlipsPanel extends PluginPanel {
 		header.setBackground(Theme.SURFACE);
 		header.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-		JPanel brand = new JPanel(new BorderLayout(8, 0));
+		JPanel brand = new JPanel(new BorderLayout(6, 0));
 		brand.setBackground(Theme.SURFACE);
 		BufferedImage emblem = ImageUtil.loadImageResource(FlipsPanel.class, "/geuncut_icon.png");
-		JLabel logo = new JLabel(new ImageIcon(ImageUtil.resizeImage(emblem, 20, 20)));
-		JLabel name = text("GE Uncut", Theme.WHITE, Theme.BODY_BOLD);
+		JLabel logo = new JLabel(new ImageIcon(ImageUtil.resizeImage(emblem, 18, 18)));
+		JLabel name = text("GE Uncut", Theme.WHITE, Theme.BODY_BOLD.deriveFont(12f));
 		brand.add(logo, BorderLayout.WEST);
 		brand.add(name, BorderLayout.CENTER);
 
@@ -1137,9 +1143,11 @@ public class FlipsPanel extends PluginPanel {
 		status.setLayout(new BoxLayout(status, BoxLayout.X_AXIS));
 		status.setBackground(Theme.SURFACE);
 		status.add(linkStatus);
-		status.add(Box.createHorizontalStrut(8));
+		status.add(Box.createHorizontalStrut(4));
 		status.add(unlinkLink);
 		status.add(linkLink);
+		status.add(Box.createHorizontalStrut(4));
+		status.add(new ThemeToggle(() -> onToggleTheme.run()));
 		header.add(brand, BorderLayout.WEST);
 		header.add(status, BorderLayout.EAST);
 		return header;
@@ -1150,7 +1158,7 @@ public class FlipsPanel extends PluginPanel {
 		label.setOpaque(false);
 		label.setBorder(BorderFactory.createCompoundBorder(
 				BorderFactory.createLineBorder(border, 1, true),
-				BorderFactory.createEmptyBorder(3, 9, 3, 9)));
+				BorderFactory.createEmptyBorder(3, 5, 3, 5)));
 	}
 
 	private JPanel buildSummary() {
@@ -1595,7 +1603,7 @@ public class FlipsPanel extends PluginPanel {
 		row.setOpaque(false);
 		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 19));
 		row.setPreferredSize(new Dimension(10, 19));
-		row.add(text(label, Theme.FAINT, Theme.SMALL), BorderLayout.WEST);
+		row.add(text(label, Theme.INK, Theme.SMALL), BorderLayout.WEST);
 		JLabel number = text(value, valueColor, Theme.NUM_SMALL);
 		number.setHorizontalAlignment(SwingConstants.RIGHT);
 		row.add(number, BorderLayout.EAST);

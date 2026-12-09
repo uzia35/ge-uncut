@@ -13,6 +13,7 @@ import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 
 import app.geuncut.dto.FlipsResponse;
@@ -335,6 +336,65 @@ public class FlipsPanelRenderTest {
 		assertNotNull(findLabel(panel, "FALLING TODAY"));
 		assertNotNull(findLabel(panel, "TRADING MORE THAN USUAL"));
 		assertNotNull(findLabel(panel, "All movers on geuncut.app ↗"));
+	}
+
+	private static JComponent findToggle(Component component) {
+		if (component instanceof ThemeToggle) {
+			return (JComponent) component;
+		}
+		if (component instanceof Container) {
+			for (Component child : ((Container) component).getComponents()) {
+				JComponent found = findToggle(child);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void headerToggleSwitchesThemeAndFitsNextToLinkControls() throws Exception {
+		try {
+			for (boolean light : new boolean[] { false, true }) {
+				FlipsPanel.applyTheme(light);
+				FlipsPanel panel = newPanel();
+				int[] clicks = { 0 };
+				panel.setOnToggleTheme(() -> clicks[0]++);
+				JComponent toggle = findToggle(panel);
+				assertNotNull(toggle);
+				assertEquals(light ? "Dark mode" : "Light mode", toggle.getToolTipText());
+				for (MouseListener listener : toggle.getMouseListeners()) {
+					listener.mouseClicked(new MouseEvent(toggle, MouseEvent.MOUSE_CLICKED, 0L, 0, 1, 1, 1, false));
+				}
+				assertEquals(1, clicks[0]);
+
+				// The header must hold logo, name, "Not linked", Link and the toggle inside the 205px content width with a gap to spare.
+				panel.setLinked(false);
+				paint(panel);
+				Component header = toggle.getParent().getParent();
+				int width = header.getPreferredSize().width;
+				assertTrue("header needs " + width + "px", width <= PANEL_WIDTH - 20 - 8);
+				panel.setLinked(true);
+				paint(panel);
+				assertTrue("linked header needs " + header.getPreferredSize().width + "px",
+						header.getPreferredSize().width <= PANEL_WIDTH - 20 - 8);
+				assertTrue(toggle.getWidth() > 0 && toggle.getX() + toggle.getWidth() <= header.getWidth());
+			}
+		} finally {
+			FlipsPanel.applyTheme(false);
+		}
+	}
+
+	@Test
+	public void rowLabelsUseTheNormalInkColour() {
+		FlipsPanel panel = newPanel();
+		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
+		for (String label : new String[] { "Sell at", "After tax, each", "ROI / day" }) {
+			assertEquals(label, Theme.INK, findLabel(panel, label).getForeground());
+		}
+		assertTrue("the grey sub-lines stay grey",
+				!Theme.INK.equals(findLabelStarting(panel, "Free-to-play").getForeground()));
 	}
 
 	@Test

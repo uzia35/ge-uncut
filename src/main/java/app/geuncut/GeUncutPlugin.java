@@ -304,6 +304,7 @@ public class GeUncutPlugin extends Plugin {
 				this::restoreFlip, this::trackPair);
 		BufferedImage icon = ImageUtil.loadImageResource(getClass(), "/geuncut_icon.png");
 		panel.setOnTabOpen(this::onTabOpened);
+		panel.setOnToggleTheme(this::toggleLightMode);
 		panel.applyOfferSettings(config.autoFillOffers(), config.offerAdjustPercent());
 		panel.setOnOfferSettingsChange(this::saveOfferSettings);
 		panel.applySavedScanBars(config.minProfit(), config.minRoi());
@@ -315,6 +316,15 @@ public class GeUncutPlugin extends Plugin {
 				.panel(panel)
 				.build();
 		clientToolbar.addNavigation(navButton);
+	}
+
+	/** Flips the same "Light mode" setting as RuneLite's config panel; onConfigChanged re-themes the panel. */
+	private void toggleLightMode() {
+		flipLightMode(configManager, config);
+	}
+
+	static void flipLightMode(ConfigManager configManager, GeUncutConfig config) {
+		configManager.setConfiguration(GeUncutConfig.GROUP, "lightMode", !config.lightMode());
 	}
 
 	@Subscribe
