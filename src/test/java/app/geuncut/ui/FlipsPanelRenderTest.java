@@ -338,6 +338,62 @@ public class FlipsPanelRenderTest {
 	}
 
 	@Test
+	public void headerFitsLogoNameAndTheLinkControlInThePanelWidth() throws Exception {
+		FlipsPanel panel = newPanel();
+		for (boolean linked : new boolean[] { false, true }) {
+			panel.setLinked(linked);
+			paint(panel);
+			Component header = findLabel(panel, "GE Uncut").getParent().getParent();
+			assertTrue("header needs " + header.getPreferredSize().width + "px",
+					header.getPreferredSize().width <= PANEL_WIDTH - 20);
+		}
+	}
+
+	@Test
+	public void summaryRowGrowsToHoldItsRecordLineAtAnyFont() throws Exception {
+		FlipsPanel panel = newPanel();
+		panel.showActiveFlips(new Gson().fromJson("{\"summary\":{\"total_realized\":21400000,"
+				+ "\"today_realized\":638000,\"flips\":80,\"win_rate\":71.0}}", PositionsResponse.class));
+		panel.selectTab("flips");
+		paint(panel);
+		JLabel record = findLabel(panel, "80 flips · 71% won");
+		assertNotNull(record);
+		JLabel allTime = findLabel(panel, "+21.4M");
+		assertNotNull(allTime);
+		Component row = record.getParent().getParent();
+		assertTrue("record line is clipped: label " + record.getY() + "+" + record.getHeight()
+				+ " in column " + record.getParent().getHeight(),
+				record.getY() + record.getHeight() <= record.getParent().getHeight());
+		assertTrue(row.getHeight() >= record.getParent().getHeight());
+		assertTrue(row.getMaximumSize().height >= record.getParent().getPreferredSize().height);
+		write(paint(panel), "panel-summary-real.png");
+	}
+
+	@Test
+	public void emptyGeShowsTheHeadingWithAQuietLine() {
+		FlipsPanel panel = newPanel();
+		assertNotNull(findLabel(panel, "IN YOUR GE NOW"));
+		assertNotNull(findLabel(panel, "Nothing in your GE right now"));
+		panel.showOffers(java.util.Collections.singletonList(
+				offer(0, 22124, "buy", "buying", 5, 10, 100, 500)),
+				java.util.Collections.singletonMap(22124, "Dragon bones"));
+		assertNull(findLabel(panel, "Nothing in your GE right now"));
+		panel.showOffers(java.util.Collections.emptyList(), java.util.Collections.emptyMap());
+		assertNotNull(findLabel(panel, "Nothing in your GE right now"));
+	}
+
+	@Test
+	public void rowLabelsUseTheNormalInkColour() {
+		FlipsPanel panel = newPanel();
+		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
+		for (String label : new String[] { "Sell at", "After tax, each", "ROI / day" }) {
+			assertEquals(label, Theme.INK, findLabel(panel, label).getForeground());
+		}
+		assertTrue("the grey sub-lines stay grey",
+				!Theme.INK.equals(findLabel(panel, "Recent news").getForeground()));
+	}
+
+	@Test
 	public void tabsReadMyFlipsFinderMoversHistoryAndOpenOnMyFlips() {
 		FlipsPanel panel = newPanel();
 		assertEquals("flips", panel.activeTab());
@@ -671,18 +727,148 @@ public class FlipsPanelRenderTest {
 		assertNotNull(findLabel(panel, "ROI / day"));
 		assertNotNull(findLabel(panel, "3.1%"));
 		assertNotNull(findLabel(panel, "Item details"));
-		for (String gone : new String[] { "Time to buy", "Time to sell", "Sell by", "Hold up to", "Recent news",
+		for (String gone : new String[] { "Time to buy", "Time to sell", "Sell by", "Hold up to",
 				"Item details ↗", "Profit" }) {
 			assertNull(gone + " was removed from the cards", findLabel(panel, gone));
 		}
 	}
 
 	@Test
-	public void flipDetailLineFoldsTierDemandAndNewsIntoOneGreyLine() {
+	public void demandIsASymbolRowWithItsMeaningInATooltip() {
+		FlipsPanel panel = newPanel();
+		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
 		java.util.List<app.geuncut.dto.Flip> flips = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips();
-		assertEquals("Free-to-play · demand steady (0.8× volume)", FlipsPanel.flipDetailLine(flips.get(0)));
-		assertEquals("Members · demand rising (1.4× volume) · recent news", FlipsPanel.flipDetailLine(flips.get(1)));
-		assertNull(FlipsPanel.flipDetailLine(new Gson().fromJson("{\"item_id\":1}", app.geuncut.dto.Flip.class)));
+		assertEquals("– 0.8×", FlipsPanel.demandText(flips.get(0).getDemandTrend()));
+		assertEquals("↑ 1.4×", FlipsPanel.demandText(flips.get(1).getDemandTrend()));
+		assertEquals("Trading 0.8× its usual volume (demand steady)", FlipsPanel.demandTip(flips.get(0).getDemandTrend()));
+		assertEquals("Trading 1.4× its usual volume (demand rising)", FlipsPanel.demandTip(flips.get(1).getDemandTrend()));
+		app.geuncut.dto.DemandTrend falling = new Gson().fromJson("{\"direction\":\"falling\"}", app.geuncut.dto.DemandTrend.class);
+		assertEquals("↓", FlipsPanel.demandText(falling));
+		assertEquals("↓ 0.7×", FlipsPanel.demandText(new Gson().fromJson("{\"direction\":\"falling\",\"ratio\":0.7}", app.geuncut.dto.DemandTrend.class)));
+		assertEquals("– 1.0×", FlipsPanel.demandText(new Gson().fromJson("{\"direction\":\"steady\",\"ratio\":1}", app.geuncut.dto.DemandTrend.class)));
+		assertEquals("Demand falling", FlipsPanel.demandTip(falling));
+		assertNull(FlipsPanel.demandText(null));
+		assertNull(FlipsPanel.demandText(new Gson().fromJson("{\"direction\":\"unknown\"}", app.geuncut.dto.DemandTrend.class)));
+
+		assertNotNull(findLabel(panel, "Demand"));
+		assertEquals(Theme.INK, findLabel(panel, "Demand").getForeground());
+		JLabel rising = findLabel(panel, "↑ 1.4×");
+		assertNotNull(rising);
+		assertEquals(Theme.UP, rising.getForeground());
+		assertEquals("Trading 1.4× its usual volume (demand rising)", rising.getToolTipText());
+	}
+
+	private static final int[] ITEM_OPENS = { 0 };
+
+	private static FlipsPanel panelWithNews(String newsJson, java.util.List<String> opened) {
+		ITEM_OPENS[0] = 0;
+		Runnable noop = () -> {
+		};
+		FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), item -> ITEM_OPENS[0]++,
+				noopArchive, noopArchive, noopArchive);
+		panel.setOnOpenNews(opened::add);
+		panel.showFlips(new Gson().fromJson("{\"flips\":[{\"item_id\":383,\"name\":\"Marlin\",\"buy_price\":1,"
+				+ "\"target_sell_price\":2,\"quantity\":1,\"news\":" + newsJson + "}]}", FlipsResponse.class).getFlips(), true);
+		return panel;
+	}
+
+	@Test
+	public void newsWithASlugIsALinkThatOpensTheArticle() {
+		java.util.List<String> opened = new java.util.ArrayList<>();
+		FlipsPanel panel = panelWithNews("{\"direction\":\"up\",\"confidence\":80,\"article_slug\":\"marlin-boost\"}", opened);
+		JLabel link = findLabel(panel, "Recent news ↗");
+		assertNotNull(link);
+		assertEquals(java.awt.Cursor.HAND_CURSOR, link.getCursor().getType());
+		assertEquals("Read the news on geuncut.app - points up (80% confidence)", link.getToolTipText());
+		click(link);
+		assertEquals(java.util.Collections.singletonList("marlin-boost"), opened);
+		assertEquals("a news click must not also open the item page", 0, ITEM_OPENS[0]);
+	}
+
+	@Test
+	public void newsHeadlineIsOneLineAndLinksWhenItHasASlug() {
+		java.util.List<String> opened = new java.util.ArrayList<>();
+		FlipsPanel panel = panelWithNews("{\"direction\":\"up\",\"article_slug\":\"marlin-boost\","
+				+ "\"article_title\":\"Marlin demand up\"}", opened);
+		JLabel link = findLabel(panel, "News: Marlin demand up ↗");
+		assertNotNull(link);
+		assertEquals("<html>Marlin demand up<br>Read it on geuncut.app</html>", link.getToolTipText());
+		assertEquals(java.awt.Cursor.HAND_CURSOR, link.getCursor().getType());
+		click(link);
+		assertEquals(java.util.Collections.singletonList("marlin-boost"), opened);
+		assertEquals(0, ITEM_OPENS[0]);
+	}
+
+	@Test
+	public void newsHeadlineWithoutASlugIsNotClickable() {
+		java.util.List<String> opened = new java.util.ArrayList<>();
+		FlipsPanel panel = panelWithNews("{\"article_title\":\"Marlin <demand> & more\"}", opened);
+		JLabel plain = findLabel(panel, "News: Marlin <demand> & more");
+		assertNotNull(plain);
+		assertEquals("<html>Marlin &lt;demand&gt; &amp; more</html>", plain.getToolTipText());
+		click(plain);
+		assertTrue(opened.isEmpty());
+		assertEquals(0, ITEM_OPENS[0]);
+	}
+
+	@Test
+	public void newsArrowIsKeptAndTheTitleIsCutInsteadOfIt() {
+		java.awt.FontMetrics metrics = new JLabel().getFontMetrics(Theme.SMALL);
+		app.geuncut.dto.NewsSignal news = app.geuncut.dto.NewsSignal.builder()
+				.articleSlug("s").articleTitle("A fairly long headline about prices").build();
+		String full = "News: A fairly long headline about prices ↗";
+		assertEquals(full, FlipsPanel.newsText(news, metrics.stringWidth(full), metrics));
+		int tight = metrics.stringWidth(full) - 1;
+		String cut = FlipsPanel.newsText(news, tight, metrics);
+		assertTrue(cut, cut.endsWith("… ↗") && cut.startsWith("News: A fairly"));
+		assertTrue(metrics.stringWidth(cut) <= tight);
+		String tiny = FlipsPanel.newsText(news, 30, metrics);
+		assertTrue("the arrow survives even a very narrow line: " + tiny, tiny.endsWith("↗"));
+		app.geuncut.dto.NewsSignal noLink = app.geuncut.dto.NewsSignal.builder()
+				.articleTitle("A fairly long headline about prices").build();
+		assertEquals("no slug: no arrow, the label ellipsizes", "News: A fairly long headline about prices",
+				FlipsPanel.newsText(noLink, 30, metrics));
+		assertEquals("Recent news ↗", FlipsPanel.newsText(
+				app.geuncut.dto.NewsSignal.builder().articleSlug("s").articleTitle("  ").build(), 200, metrics));
+		assertEquals("Recent news", FlipsPanel.newsText(app.geuncut.dto.NewsSignal.builder().build(), 200, metrics));
+	}
+
+	@Test
+	public void newsWithoutASlugStaysPlainText() {
+		java.util.List<String> opened = new java.util.ArrayList<>();
+		FlipsPanel panel = panelWithNews("{\"direction\":\"down\",\"confidence\":60}", opened);
+		assertNull(findLabel(panel, "Recent news ↗"));
+		JLabel plain = findLabel(panel, "Recent news");
+		assertNotNull(plain);
+		assertEquals("Recent news: points down (60% confidence)", plain.getToolTipText());
+		click(plain);
+		assertTrue(opened.isEmpty());
+		assertEquals(0, ITEM_OPENS[0]);
+	}
+
+	@Test
+	public void newsTooltipCopesWithMissingConfidence() {
+		FlipsPanel panel = panelWithNews("{\"direction\":\"up\",\"confidence\":null,\"article_slug\":\"x\"}",
+				new java.util.ArrayList<>());
+		assertEquals("Read the news on geuncut.app - points up", findLabel(panel, "Recent news ↗").getToolTipText());
+		FlipsPanel bare = panelWithNews("{\"article_slug\":\"x\"}", new java.util.ArrayList<>());
+		assertEquals("Read the news on geuncut.app", findLabel(bare, "Recent news ↗").getToolTipText());
+	}
+
+	@Test
+	public void finderCardsNoLongerSayMembersAndOnlyNewsGetsAGreyLine() {
+		FlipsPanel panel = newPanel();
+		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
+		for (String gone : new String[] { "Members", "Free-to-play" }) {
+			assertNull(findLabelContaining(panel, gone));
+		}
+		assertNull(findLabelContaining(panel, "demand"));
+		JLabel news = findLabel(panel, "Recent news");
+		assertNotNull("Marlin has news", news);
+		assertEquals("Recent news: points up (80% confidence)", news.getToolTipText());
+		java.util.List<JLabel> all = new java.util.ArrayList<>();
+		collectLabels(panel, "Recent news", all);
+		assertEquals("only the flip with news shows the line", 1, all.size());
 	}
 
 	@Test
@@ -1049,25 +1235,6 @@ public class FlipsPanelRenderTest {
 			listener.mouseClicked(click);
 		}
 		assertEquals(7L, captured[0]);
-	}
-
-	@Test
-	public void rendersLightThemePanel() throws Exception {
-		Runnable noop = () -> {
-		};
-		IntConsumer noopItem = item -> {
-		};
-		FlipsResponse response = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class);
-		try {
-			FlipsPanel.applyTheme(true);
-			FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), noopItem, noopArchive, noopArchive, noopArchive);
-			panel.showFlips(response.getFlips(), true);
-			BufferedImage light = paint(panel);
-			write(light, "panel-light.png");
-			assertTrue("light surface should be bright", new Color(light.getRGB(4, 4)).getRed() > 0xC0);
-		} finally {
-			FlipsPanel.applyTheme(false);
-		}
 	}
 
 	private static void collectAllLabelTexts(Component component, java.util.List<String> out) {

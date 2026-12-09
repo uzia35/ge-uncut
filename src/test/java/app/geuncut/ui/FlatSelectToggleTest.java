@@ -20,7 +20,6 @@ public class FlatSelectToggleTest {
 
 	@Before
 	public void setUp() {
-		Theme.apply(Theme.Mode.DARK);
 		select = new FlatSelect(new String[] { "One", "Two", "Three" }, 0);
 	}
 

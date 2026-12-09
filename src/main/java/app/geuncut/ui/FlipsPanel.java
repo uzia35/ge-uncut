@@ -94,6 +94,8 @@ public class FlipsPanel extends PluginPanel {
 	private PositionsResponse historyResponse;
 	private int historyVisible = HISTORY_PAGE;
 	private java.util.function.Consumer<String> onTabOpen;
+	private java.util.function.Consumer<String> onOpenNews = slug -> {
+	};
 	private final JLabel flipsUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private final JLabel historyUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private JPanel flipsRefreshRow;
@@ -186,10 +188,6 @@ public class FlipsPanel extends PluginPanel {
 	private final JButton upsell = styledButton("Link to unlock members flips");
 	private List<Flip> lastFlips = Collections.emptyList();
 	private boolean promptShowing;
-
-	public static void applyTheme(boolean light) {
-		Theme.apply(light ? Theme.Mode.LIGHT : Theme.Mode.DARK);
-	}
 
 	@Override
 	public Dimension getPreferredSize() {
@@ -285,6 +283,7 @@ public class FlipsPanel extends PluginPanel {
 		syncOfferPercentEnabled();
 
 		syncSettingsSummary();
+		renderOffers();
 		selectTab("flips");
 		add(column, BorderLayout.NORTH);
 		setLinked(true);
@@ -352,6 +351,10 @@ public class FlipsPanel extends PluginPanel {
 		if (onTabOpen != null) {
 			onTabOpen.accept(key);
 		}
+	}
+
+	public void setOnOpenNews(java.util.function.Consumer<String> onOpenNews) {
+		this.onOpenNews = onOpenNews;
 	}
 
 	public void setOnTabOpen(java.util.function.Consumer<String> onTabOpen) {
@@ -524,7 +527,6 @@ public class FlipsPanel extends PluginPanel {
 		offersSection.setBorder(BorderFactory.createEmptyBorder(0, 0, 14, 0));
 		offersSection.add(sectionHeader("In your GE now"), BorderLayout.NORTH);
 		offersSection.add(wrapList(offersList), BorderLayout.CENTER);
-		offersSection.setVisible(false);
 		pane.add(offersSection);
 
 		webHint.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -590,7 +592,7 @@ public class FlipsPanel extends PluginPanel {
 	}
 
 	public String selectedRisk() {
-		return riskPicker.selectedValue().toLowerCase();
+		return riskPicker.selectedValue().toLowerCase(java.util.Locale.ROOT);
 	}
 
 	public Long selectedCapital() {
@@ -759,7 +761,11 @@ public class FlipsPanel extends PluginPanel {
 			String name = lastOfferNames.getOrDefault(offer.getItemId(), "Item " + offer.getItemId());
 			addCard(offersList, offerCard(offer, name));
 		}
-		offersSection.setVisible(!bySlot.isEmpty());
+		if (bySlot.isEmpty()) {
+			JLabel none = text("Nothing in your GE right now", Theme.FAINT, Theme.SMALL);
+			none.setAlignmentX(Component.LEFT_ALIGNMENT);
+			offersList.add(none);
+		}
 		revalidate();
 		repaint();
 	}
@@ -958,7 +964,7 @@ public class FlipsPanel extends PluginPanel {
 				if (historyList.getComponentCount() > 0) {
 					historyList.add(Box.createVerticalStrut(10));
 				}
-				JLabel heading = text(label.toUpperCase(), Theme.MUTED, Theme.SECTION);
+				JLabel heading = text(label.toUpperCase(java.util.Locale.ROOT), Theme.MUTED, Theme.SECTION);
 				heading.setAlignmentX(Component.LEFT_ALIGNMENT);
 				heading.setBorder(BorderFactory.createEmptyBorder(0, 1, 4, 0));
 				historyList.add(heading);
@@ -1010,7 +1016,7 @@ public class FlipsPanel extends PluginPanel {
 		group.setBackground(Theme.SURFACE);
 		group.setAlignmentX(Component.LEFT_ALIGNMENT);
 		group.setBorder(BorderFactory.createEmptyBorder(topGap, 0, 0, 0));
-		JLabel heading = text(label.toUpperCase(), Theme.FAINT, Theme.SECTION);
+		JLabel heading = text(label.toUpperCase(java.util.Locale.ROOT), Theme.FAINT, Theme.SECTION);
 		heading.setAlignmentX(Component.LEFT_ALIGNMENT);
 		heading.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));
 		group.add(heading);
@@ -1154,7 +1160,13 @@ public class FlipsPanel extends PluginPanel {
 	}
 
 	private JPanel buildSummary() {
-		JPanel row = new JPanel(new BorderLayout(8, 0));
+		// Capped at its own current height, not the height it had when built: the record line starts empty.
+		JPanel row = new JPanel(new BorderLayout(8, 0)) {
+			@Override
+			public Dimension getMaximumSize() {
+				return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+			}
+		};
 		row.setBackground(Theme.SURFACE);
 		row.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -1173,7 +1185,6 @@ public class FlipsPanel extends PluginPanel {
 			total.add(part);
 		}
 		row.add(total, BorderLayout.EAST);
-		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
 		return row;
 	}
 
@@ -1502,65 +1513,142 @@ public class FlipsPanel extends PluginPanel {
 		addLeft(card, divider());
 		card.add(Box.createVerticalStrut(4));
 		addLeft(card, detailRow("ROI / day", trimNum(flip.getRoiPerDay()) + "%", Theme.INK));
-		String about = flipDetailLine(flip);
-		if (about != null) {
-			card.add(Box.createVerticalStrut(3));
-			addLeft(card, wrapped(about, Theme.FAINT));
+		DemandTrend trend = flip.getDemandTrend();
+		String symbol = demandText(trend);
+		if (symbol != null) {
+			JPanel demand = detailRow("Demand", symbol, demandColor(trend));
+			setTooltipDeep(demand, demandTip(trend));
+			addLeft(card, demand);
 		}
 
+		// Added after clickable(): that installs the open-item click on everything already in the card.
 		clickable(card, flip.getItemId());
+		if (flip.getNews() != null) {
+			card.add(Box.createVerticalStrut(2));
+			addLeft(card, newsLine(flip.getNews()));
+		}
 		card.add(Box.createVerticalStrut(8));
 		addLeft(card, textButton("Item details", () -> onOpenItem.accept(flip.getItemId())));
 		return card;
 	}
 
-	/** "Members · demand rising (1.4× volume) · recent news": who can trade it and what the market is doing. */
-	static String flipDetailLine(Flip flip) {
-		List<String> parts = new ArrayList<>();
-		if (flip.getMembers() != null) {
-			parts.add(flip.getMembers() ? "Members" : "Free-to-play");
+	/** "↑ 1.4×" rising, "↓ 0.7×" falling, "– 1.0×" steady (just the mark without a ratio); null when unknown. */
+	static String demandText(DemandTrend trend) {
+		if (trend == null || trend.getDirection() == null) {
+			return null;
 		}
-		DemandTrend trend = flip.getDemandTrend();
-		if (trend != null && trend.getDirection() != null) {
-			String word = null;
-			switch (trend.getDirection()) {
-				case RISING:
-					word = "demand rising";
-					break;
-				case STEADY:
-					word = "demand steady";
-					break;
-				case FALLING:
-					word = "demand falling";
-					break;
-				default:
-			}
-			if (word != null) {
-				parts.add(trend.getRatio() != null ? word + " (" + trimNum(trend.getRatio()) + "× volume)" : word);
-			}
+		String mark;
+		switch (trend.getDirection()) {
+			case RISING:
+				mark = "↑";
+				break;
+			case FALLING:
+				mark = "↓";
+				break;
+			case STEADY:
+				mark = "–";
+				break;
+			default:
+				return null;
 		}
-		if (flip.getNews() != null) {
-			parts.add("recent news");
-		}
-		return parts.isEmpty() ? null : String.join(" · ", parts);
+		return trend.getRatio() == null ? mark
+				: mark + " " + String.format(java.util.Locale.ROOT, "%.1f×", trend.getRatio());
 	}
 
-	/** Small grey text that wraps inside the card instead of running off its edge. */
-	private static JPanel wrapped(String value, java.awt.Color color) {
-		JPanel lines = new JPanel();
-		lines.setOpaque(false);
-		lines.setLayout(new BoxLayout(lines, BoxLayout.Y_AXIS));
-		java.awt.FontMetrics metrics = new JLabel().getFontMetrics(Theme.SMALL);
-		StringBuilder line = new StringBuilder();
-		for (String word : value.split(" ")) {
-			if (line.length() > 0 && metrics.stringWidth(line + " " + word) > CONTENT_WIDTH - 22) {
-				addLeft(lines, text(line.toString(), color, Theme.SMALL));
-				line.setLength(0);
-			}
-			line.append(line.length() > 0 ? " " : "").append(word);
+	private static java.awt.Color demandColor(DemandTrend trend) {
+		switch (trend.getDirection()) {
+			case RISING:
+				return Theme.UP;
+			case FALLING:
+				return Theme.DOWN;
+			default:
+				return Theme.MUTED;
 		}
-		addLeft(lines, text(line.toString(), color, Theme.SMALL));
-		return lines;
+	}
+
+	/** "Trading 1.4× its usual volume (demand rising)". */
+	static String demandTip(DemandTrend trend) {
+		String word = trend.getDirection().name().toLowerCase(java.util.Locale.ROOT);
+		return trend.getRatio() != null
+				? "Trading " + trimNum(trend.getRatio()) + "× its usual volume (demand " + word + ")"
+				: "Demand " + word;
+	}
+
+	/**
+	 * The news headline on one line ("News: Title"), a link to the article when the server named one. The
+	 * title is cut with an ellipsis, never the link arrow.
+	 */
+	private JLabel newsLine(app.geuncut.dto.NewsSignal news) {
+		String slug = news.getArticleSlug();
+		boolean linked = slug != null && !slug.isEmpty();
+		JLabel label = text("", Theme.FAINT, Theme.SMALL);
+		label.setText(newsText(news, CONTENT_WIDTH - 2, label.getFontMetrics(label.getFont())));
+		label.setToolTipText(newsTip(news, linked));
+		label.setMinimumSize(new Dimension(0, label.getPreferredSize().height));
+		if (linked) {
+			java.awt.Font plain = label.getFont();
+			java.awt.Font underlined = plain.deriveFont(java.util.Collections.singletonMap(
+					java.awt.font.TextAttribute.UNDERLINE, java.awt.font.TextAttribute.UNDERLINE_ON));
+			label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+			label.addMouseListener(new MouseAdapter() {
+				@Override
+				public void mouseClicked(MouseEvent event) {
+					onOpenNews.accept(slug);
+				}
+
+				@Override
+				public void mouseEntered(MouseEvent event) {
+					label.setFont(underlined);
+				}
+
+				@Override
+				public void mouseExited(MouseEvent event) {
+					label.setFont(plain);
+				}
+			});
+		}
+		return label;
+	}
+
+	/** "News: Title ↗" (title cut with an ellipsis to keep the arrow), "News: Title" without a slug, "Recent news" without a title. */
+	static String newsText(app.geuncut.dto.NewsSignal news, int available, java.awt.FontMetrics metrics) {
+		boolean linked = news.getArticleSlug() != null && !news.getArticleSlug().isEmpty();
+		String title = news.getArticleTitle() == null ? "" : news.getArticleTitle().trim();
+		if (title.isEmpty()) {
+			return linked ? "Recent news ↗" : "Recent news";
+		}
+		String text = "News: " + title;
+		if (!linked) {
+			return text;
+		}
+		// The arrow is reserved first: the title gives up characters (and gains an ellipsis) to keep it.
+		String shown = title;
+		while (!shown.isEmpty() && metrics.stringWidth("News: " + shown + (shown.equals(title) ? "" : "…") + " ↗") > available) {
+			shown = shown.substring(0, shown.length() - 1).trim();
+		}
+		return "News: " + shown + (shown.equals(title) ? "" : "…") + " ↗";
+	}
+
+	static String newsTip(app.geuncut.dto.NewsSignal news, boolean linked) {
+		String title = news.getArticleTitle() == null ? "" : news.getArticleTitle().trim();
+		if (!title.isEmpty()) {
+			String safe = title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+			return "<html>" + safe + (linked ? "<br>Read it on geuncut.app" : "") + "</html>";
+		}
+		String tip = linked ? "Read the news on geuncut.app" : "Recent news";
+		if (news.getDirection() != null) {
+			tip += (linked ? " - " : ": ") + "points " + news.getDirection();
+		}
+		return news.getConfidence() != null ? tip + " (" + news.getConfidence() + "% confidence)" : tip;
+	}
+
+	private static void setTooltipDeep(JComponent component, String tip) {
+		component.setToolTipText(tip);
+		for (Component child : component.getComponents()) {
+			if (child instanceof JComponent) {
+				setTooltipDeep((JComponent) child, tip);
+			}
+		}
 	}
 
 	private JLabel textButton(String label, Runnable onClick) {
@@ -1595,7 +1683,7 @@ public class FlipsPanel extends PluginPanel {
 		row.setOpaque(false);
 		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 19));
 		row.setPreferredSize(new Dimension(10, 19));
-		row.add(text(label, Theme.FAINT, Theme.SMALL), BorderLayout.WEST);
+		row.add(text(label, Theme.INK, Theme.SMALL), BorderLayout.WEST);
 		JLabel number = text(value, valueColor, Theme.NUM_SMALL);
 		number.setHorizontalAlignment(SwingConstants.RIGHT);
 		row.add(number, BorderLayout.EAST);
@@ -1765,7 +1853,7 @@ public class FlipsPanel extends PluginPanel {
 		header.setBackground(Theme.SURFACE);
 		header.setAlignmentX(Component.LEFT_ALIGNMENT);
 		header.setBorder(BorderFactory.createEmptyBorder(2, 0, 7, 0));
-		header.add(text(title.toUpperCase(), Theme.FAINT, Theme.SECTION));
+		header.add(text(title.toUpperCase(java.util.Locale.ROOT), Theme.FAINT, Theme.SECTION));
 		return header;
 	}
 

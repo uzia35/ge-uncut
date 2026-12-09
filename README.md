@@ -4,6 +4,8 @@
 
 Free. Backed by the full [geuncut.app](https://geuncut.app) toolkit.
 
+**Install:** in RuneLite, open the Plugin Hub and search **GE Uncut**, or see [GE Uncut on the Plugin Hub](https://runelite.net/plugin-hub/show/ge-uncut).
+
 ![The GE Uncut panel in RuneLite: the flip finder](docs/screenshots/panel-finder.png)
 
 The panel is four tabs, in this order: **My Flips** (it opens first), **Finder**, **Movers** and **History**, all at RuneLite's native look. The picture above is the Finder.
@@ -17,7 +19,7 @@ The panel is four tabs, in this order: **My Flips** (it opens first), **Finder**
 
 ---
 
-The full toolkit (flip finder, movers, market news, item pages, and the AI assistant) lives at [geuncut.app](https://geuncut.app). The plugin brings the essentials in-client.
+The full toolkit (flip finder, movers, high alch, item sets, market news, item pages and the Weekly Rundown) lives at [geuncut.app](https://geuncut.app). The plugin brings the essentials in-client.
 
 ## Prices where you set the offer
 
@@ -29,7 +31,7 @@ Open a buy or sell offer and the plugin brings the live market to the offer scre
 
 Link your account and the plugin reports your own GE offer fills, so every flip tracks itself in "My Flips" on geuncut.app. No spreadsheets, no manual entry. My Flips also mirrors your live GE slots (working offers) with the game's own offer timers and the coins each offer has spent so far.
 
-![My Flips: profit tracked automatically from your own offers](docs/screenshots/my-flips.png)
+![My Flips in the panel: a sell offer with the real price per item and what it has made so far](docs/screenshots/my-flips.png)
 
 ## Linking (optional)
 
@@ -43,7 +45,7 @@ Once linked, the plugin talks to `geuncut.app` only, over HTTPS, using your pers
 
 ## Building
 
-Version 1.5.12 supports RuneLite 1.13 and Grand Exchange prices and cumulative spend above 2,147,483,647 coins. Existing saved offer baselines and fill logs retain their numeric JSON format and replay identities.
+Supports RuneLite 1.13 and later, including Grand Exchange prices and coins spent above 2,147,483,647.
 
 Standard RuneLite external plugin. `./gradlew build` compiles and tests; `./gradlew run` launches a developer-mode client with the plugin loaded.
 

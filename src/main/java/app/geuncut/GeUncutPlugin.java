@@ -3,6 +3,8 @@ package app.geuncut;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -298,12 +300,12 @@ public class GeUncutPlugin extends Plugin {
 	}
 
 	private void installPanel() {
-		FlipsPanel.applyTheme(config.lightMode());
 		panel = new FlipsPanel(this::refreshFlips, this::linkAccount, this::unlinkAccount, this::openMovers,
 				this::openMyFlips, new ItemIconLoader(okHttpClient, itemManager), this::openItem, this::markNotFlip,
 				this::restoreFlip, this::trackPair);
 		BufferedImage icon = ImageUtil.loadImageResource(getClass(), "/geuncut_icon.png");
 		panel.setOnTabOpen(this::onTabOpened);
+		panel.setOnOpenNews(this::openNews);
 		panel.applyOfferSettings(config.autoFillOffers(), config.offerAdjustPercent());
 		panel.setOnOfferSettingsChange(this::saveOfferSettings);
 		panel.applySavedScanBars(config.minProfit(), config.minRoi());
@@ -331,18 +333,7 @@ public class GeUncutPlugin extends Plugin {
 			FlipsPanel target = panel;
 			SwingUtilities.invokeLater(
 					() -> target.applyOfferSettings(config.autoFillOffers(), config.offerAdjustPercent()));
-			return;
 		}
-		if (!"lightMode".equals(event.getKey())) {
-			return;
-		}
-		SwingUtilities.invokeLater(() -> {
-			clientToolbar.removeNavigation(navButton);
-			installPanel();
-			refreshFlips();
-			refreshMovers();
-			refreshPositions();
-		});
 	}
 
 	@Override
@@ -817,6 +808,14 @@ public class GeUncutPlugin extends Plugin {
 
 	private void openItem(int itemId) {
 		LinkBrowser.browse(GeUncutConfig.API_BASE + "/items/" + itemId);
+	}
+
+	private void openNews(String slug) {
+		LinkBrowser.browse(newsUrl(slug));
+	}
+
+	static String newsUrl(String slug) {
+		return GeUncutConfig.API_BASE + "/news/" + URLEncoder.encode(slug, StandardCharsets.UTF_8).replace("+", "%20");
 	}
 
 	private void openMovers() {
