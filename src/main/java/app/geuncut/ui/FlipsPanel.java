@@ -1514,7 +1514,7 @@ public class FlipsPanel extends PluginPanel {
 		card.add(Box.createVerticalStrut(4));
 		addLeft(card, detailRow("ROI / day", trimNum(flip.getRoiPerDay()) + "%", Theme.INK));
 		DemandTrend trend = flip.getDemandTrend();
-		String symbol = demandSymbol(trend);
+		String symbol = demandText(trend);
 		if (symbol != null) {
 			JPanel demand = detailRow("Demand", symbol, demandColor(trend));
 			setTooltipDeep(demand, demandTip(trend));
@@ -1532,21 +1532,27 @@ public class FlipsPanel extends PluginPanel {
 		return card;
 	}
 
-	/** ▲ rising, ▼ falling, – steady; null when the demand is unknown. */
-	static String demandSymbol(DemandTrend trend) {
+	/** "↑ 1.4×" rising, "↓ 0.7×" falling, "– 1.0×" steady (just the mark without a ratio); null when unknown. */
+	static String demandText(DemandTrend trend) {
 		if (trend == null || trend.getDirection() == null) {
 			return null;
 		}
+		String mark;
 		switch (trend.getDirection()) {
 			case RISING:
-				return "▲";
+				mark = "↑";
+				break;
 			case FALLING:
-				return "▼";
+				mark = "↓";
+				break;
 			case STEADY:
-				return "–";
+				mark = "–";
+				break;
 			default:
 				return null;
 		}
+		return trend.getRatio() == null ? mark
+				: mark + " " + String.format(java.util.Locale.ROOT, "%.1f×", trend.getRatio());
 	}
 
 	private static java.awt.Color demandColor(DemandTrend trend) {
@@ -1560,10 +1566,12 @@ public class FlipsPanel extends PluginPanel {
 		}
 	}
 
-	/** "Demand rising: 1.4× its usual volume". */
+	/** "Trading 1.4× its usual volume (demand rising)". */
 	static String demandTip(DemandTrend trend) {
 		String word = trend.getDirection().name().toLowerCase(java.util.Locale.ROOT);
-		return "Demand " + word + (trend.getRatio() != null ? ": " + trimNum(trend.getRatio()) + "× its usual volume" : "");
+		return trend.getRatio() != null
+				? "Trading " + trimNum(trend.getRatio()) + "× its usual volume (demand " + word + ")"
+				: "Demand " + word;
 	}
 
 	/**

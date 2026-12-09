@@ -738,22 +738,24 @@ public class FlipsPanelRenderTest {
 		FlipsPanel panel = newPanel();
 		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
 		java.util.List<app.geuncut.dto.Flip> flips = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips();
-		assertEquals("–", FlipsPanel.demandSymbol(flips.get(0).getDemandTrend()));
-		assertEquals("▲", FlipsPanel.demandSymbol(flips.get(1).getDemandTrend()));
-		assertEquals("Demand steady: 0.8× its usual volume", FlipsPanel.demandTip(flips.get(0).getDemandTrend()));
-		assertEquals("Demand rising: 1.4× its usual volume", FlipsPanel.demandTip(flips.get(1).getDemandTrend()));
+		assertEquals("– 0.8×", FlipsPanel.demandText(flips.get(0).getDemandTrend()));
+		assertEquals("↑ 1.4×", FlipsPanel.demandText(flips.get(1).getDemandTrend()));
+		assertEquals("Trading 0.8× its usual volume (demand steady)", FlipsPanel.demandTip(flips.get(0).getDemandTrend()));
+		assertEquals("Trading 1.4× its usual volume (demand rising)", FlipsPanel.demandTip(flips.get(1).getDemandTrend()));
 		app.geuncut.dto.DemandTrend falling = new Gson().fromJson("{\"direction\":\"falling\"}", app.geuncut.dto.DemandTrend.class);
-		assertEquals("▼", FlipsPanel.demandSymbol(falling));
+		assertEquals("↓", FlipsPanel.demandText(falling));
+		assertEquals("↓ 0.7×", FlipsPanel.demandText(new Gson().fromJson("{\"direction\":\"falling\",\"ratio\":0.7}", app.geuncut.dto.DemandTrend.class)));
+		assertEquals("– 1.0×", FlipsPanel.demandText(new Gson().fromJson("{\"direction\":\"steady\",\"ratio\":1}", app.geuncut.dto.DemandTrend.class)));
 		assertEquals("Demand falling", FlipsPanel.demandTip(falling));
-		assertNull(FlipsPanel.demandSymbol(null));
-		assertNull(FlipsPanel.demandSymbol(new Gson().fromJson("{\"direction\":\"unknown\"}", app.geuncut.dto.DemandTrend.class)));
+		assertNull(FlipsPanel.demandText(null));
+		assertNull(FlipsPanel.demandText(new Gson().fromJson("{\"direction\":\"unknown\"}", app.geuncut.dto.DemandTrend.class)));
 
 		assertNotNull(findLabel(panel, "Demand"));
 		assertEquals(Theme.INK, findLabel(panel, "Demand").getForeground());
-		JLabel rising = findLabel(panel, "▲");
+		JLabel rising = findLabel(panel, "↑ 1.4×");
 		assertNotNull(rising);
 		assertEquals(Theme.UP, rising.getForeground());
-		assertEquals("Demand rising: 1.4× its usual volume", rising.getToolTipText());
+		assertEquals("Trading 1.4× its usual volume (demand rising)", rising.getToolTipText());
 	}
 
 	private static final int[] ITEM_OPENS = { 0 };
