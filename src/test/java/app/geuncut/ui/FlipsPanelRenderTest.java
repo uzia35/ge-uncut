@@ -390,7 +390,7 @@ public class FlipsPanelRenderTest {
 			assertEquals(label, Theme.INK, findLabel(panel, label).getForeground());
 		}
 		assertTrue("the grey sub-lines stay grey",
-				!Theme.INK.equals(findLabelStarting(panel, "Free-to-play").getForeground()));
+				!Theme.INK.equals(findLabel(panel, "Recent news").getForeground()));
 	}
 
 	@Test
@@ -727,18 +727,49 @@ public class FlipsPanelRenderTest {
 		assertNotNull(findLabel(panel, "ROI / day"));
 		assertNotNull(findLabel(panel, "3.1%"));
 		assertNotNull(findLabel(panel, "Item details"));
-		for (String gone : new String[] { "Time to buy", "Time to sell", "Sell by", "Hold up to", "Recent news",
+		for (String gone : new String[] { "Time to buy", "Time to sell", "Sell by", "Hold up to",
 				"Item details ↗", "Profit" }) {
 			assertNull(gone + " was removed from the cards", findLabel(panel, gone));
 		}
 	}
 
 	@Test
-	public void flipDetailLineFoldsTierDemandAndNewsIntoOneGreyLine() {
+	public void demandIsASymbolRowWithItsMeaningInATooltip() {
+		FlipsPanel panel = newPanel();
+		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
 		java.util.List<app.geuncut.dto.Flip> flips = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips();
-		assertEquals("Free-to-play · demand steady (0.8× volume)", FlipsPanel.flipDetailLine(flips.get(0)));
-		assertEquals("Members · demand rising (1.4× volume) · recent news", FlipsPanel.flipDetailLine(flips.get(1)));
-		assertNull(FlipsPanel.flipDetailLine(new Gson().fromJson("{\"item_id\":1}", app.geuncut.dto.Flip.class)));
+		assertEquals("▶", FlipsPanel.demandSymbol(flips.get(0).getDemandTrend()));
+		assertEquals("▲", FlipsPanel.demandSymbol(flips.get(1).getDemandTrend()));
+		assertEquals("Demand steady: 0.8× its usual volume", FlipsPanel.demandTip(flips.get(0).getDemandTrend()));
+		assertEquals("Demand rising: 1.4× its usual volume", FlipsPanel.demandTip(flips.get(1).getDemandTrend()));
+		app.geuncut.dto.DemandTrend falling = new Gson().fromJson("{\"direction\":\"falling\"}", app.geuncut.dto.DemandTrend.class);
+		assertEquals("▼", FlipsPanel.demandSymbol(falling));
+		assertEquals("Demand falling", FlipsPanel.demandTip(falling));
+		assertNull(FlipsPanel.demandSymbol(null));
+		assertNull(FlipsPanel.demandSymbol(new Gson().fromJson("{\"direction\":\"unknown\"}", app.geuncut.dto.DemandTrend.class)));
+
+		assertNotNull(findLabel(panel, "Demand"));
+		assertEquals(Theme.INK, findLabel(panel, "Demand").getForeground());
+		JLabel rising = findLabel(panel, "▲");
+		assertNotNull(rising);
+		assertEquals(Theme.UP, rising.getForeground());
+		assertEquals("Demand rising: 1.4× its usual volume", rising.getToolTipText());
+	}
+
+	@Test
+	public void finderCardsNoLongerSayMembersAndOnlyNewsGetsAGreyLine() {
+		FlipsPanel panel = newPanel();
+		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
+		for (String gone : new String[] { "Members", "Free-to-play" }) {
+			assertNull(findLabelContaining(panel, gone));
+		}
+		assertNull(findLabelContaining(panel, "demand"));
+		JLabel news = findLabel(panel, "Recent news");
+		assertNotNull("Marlin has news", news);
+		assertEquals("Recent news: points up (80% confidence)", news.getToolTipText());
+		java.util.List<JLabel> all = new java.util.ArrayList<>();
+		collectLabels(panel, "Recent news", all);
+		assertEquals("only the flip with news shows the line", 1, all.size());
 	}
 
 	@Test

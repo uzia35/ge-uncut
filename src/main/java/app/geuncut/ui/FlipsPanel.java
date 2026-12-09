@@ -1507,10 +1507,18 @@ public class FlipsPanel extends PluginPanel {
 		addLeft(card, divider());
 		card.add(Box.createVerticalStrut(4));
 		addLeft(card, detailRow("ROI / day", trimNum(flip.getRoiPerDay()) + "%", Theme.INK));
-		String about = flipDetailLine(flip);
-		if (about != null) {
-			card.add(Box.createVerticalStrut(3));
-			addLeft(card, wrapped(about, Theme.FAINT));
+		DemandTrend trend = flip.getDemandTrend();
+		String symbol = demandSymbol(trend);
+		if (symbol != null) {
+			JPanel demand = detailRow("Demand", symbol, demandColor(trend));
+			setTooltipDeep(demand, demandTip(trend));
+			addLeft(card, demand);
+		}
+		if (flip.getNews() != null) {
+			JLabel news = text("Recent news", Theme.FAINT, Theme.SMALL);
+			news.setToolTipText(newsTip(flip.getNews()));
+			card.add(Box.createVerticalStrut(2));
+			addLeft(card, news);
 		}
 
 		clickable(card, flip.getItemId());
@@ -1519,53 +1527,55 @@ public class FlipsPanel extends PluginPanel {
 		return card;
 	}
 
-	/** "Members · demand rising (1.4× volume) · recent news": who can trade it and what the market is doing. */
-	static String flipDetailLine(Flip flip) {
-		List<String> parts = new ArrayList<>();
-		if (flip.getMembers() != null) {
-			parts.add(flip.getMembers() ? "Members" : "Free-to-play");
+	/** ▲ rising, ▼ falling, ▶ steady; null when the demand is unknown. */
+	static String demandSymbol(DemandTrend trend) {
+		if (trend == null || trend.getDirection() == null) {
+			return null;
 		}
-		DemandTrend trend = flip.getDemandTrend();
-		if (trend != null && trend.getDirection() != null) {
-			String word = null;
-			switch (trend.getDirection()) {
-				case RISING:
-					word = "demand rising";
-					break;
-				case STEADY:
-					word = "demand steady";
-					break;
-				case FALLING:
-					word = "demand falling";
-					break;
-				default:
-			}
-			if (word != null) {
-				parts.add(trend.getRatio() != null ? word + " (" + trimNum(trend.getRatio()) + "× volume)" : word);
-			}
+		switch (trend.getDirection()) {
+			case RISING:
+				return "▲";
+			case FALLING:
+				return "▼";
+			case STEADY:
+				return "▶";
+			default:
+				return null;
 		}
-		if (flip.getNews() != null) {
-			parts.add("recent news");
-		}
-		return parts.isEmpty() ? null : String.join(" · ", parts);
 	}
 
-	/** Small grey text that wraps inside the card instead of running off its edge. */
-	private static JPanel wrapped(String value, java.awt.Color color) {
-		JPanel lines = new JPanel();
-		lines.setOpaque(false);
-		lines.setLayout(new BoxLayout(lines, BoxLayout.Y_AXIS));
-		java.awt.FontMetrics metrics = new JLabel().getFontMetrics(Theme.SMALL);
-		StringBuilder line = new StringBuilder();
-		for (String word : value.split(" ")) {
-			if (line.length() > 0 && metrics.stringWidth(line + " " + word) > CONTENT_WIDTH - 22) {
-				addLeft(lines, text(line.toString(), color, Theme.SMALL));
-				line.setLength(0);
-			}
-			line.append(line.length() > 0 ? " " : "").append(word);
+	private static java.awt.Color demandColor(DemandTrend trend) {
+		switch (trend.getDirection()) {
+			case RISING:
+				return Theme.UP;
+			case FALLING:
+				return Theme.DOWN;
+			default:
+				return Theme.MUTED;
 		}
-		addLeft(lines, text(line.toString(), color, Theme.SMALL));
-		return lines;
+	}
+
+	/** "Demand rising: 1.4× its usual volume". */
+	static String demandTip(DemandTrend trend) {
+		String word = trend.getDirection().name().toLowerCase();
+		return "Demand " + word + (trend.getRatio() != null ? ": " + trimNum(trend.getRatio()) + "× its usual volume" : "");
+	}
+
+	static String newsTip(app.geuncut.dto.NewsSignal news) {
+		String tip = "Recent news";
+		if (news.getDirection() != null) {
+			tip += ": points " + news.getDirection();
+		}
+		return news.getConfidence() != null ? tip + " (" + news.getConfidence() + "% confidence)" : tip;
+	}
+
+	private static void setTooltipDeep(JComponent component, String tip) {
+		component.setToolTipText(tip);
+		for (Component child : component.getComponents()) {
+			if (child instanceof JComponent) {
+				setTooltipDeep((JComponent) child, tip);
+			}
+		}
 	}
 
 	private JLabel textButton(String label, Runnable onClick) {
