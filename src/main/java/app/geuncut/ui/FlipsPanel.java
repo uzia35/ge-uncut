@@ -94,6 +94,8 @@ public class FlipsPanel extends PluginPanel {
 	private PositionsResponse historyResponse;
 	private int historyVisible = HISTORY_PAGE;
 	private java.util.function.Consumer<String> onTabOpen;
+	private java.util.function.Consumer<String> onOpenNews = slug -> {
+	};
 	private final JLabel flipsUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private final JLabel historyUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private JPanel flipsRefreshRow;
@@ -349,6 +351,10 @@ public class FlipsPanel extends PluginPanel {
 		if (onTabOpen != null) {
 			onTabOpen.accept(key);
 		}
+	}
+
+	public void setOnOpenNews(java.util.function.Consumer<String> onOpenNews) {
+		this.onOpenNews = onOpenNews;
 	}
 
 	public void setOnTabOpen(java.util.function.Consumer<String> onTabOpen) {
@@ -1515,10 +1521,8 @@ public class FlipsPanel extends PluginPanel {
 			addLeft(card, demand);
 		}
 		if (flip.getNews() != null) {
-			JLabel news = text("Recent news", Theme.FAINT, Theme.SMALL);
-			news.setToolTipText(newsTip(flip.getNews()));
 			card.add(Box.createVerticalStrut(2));
-			addLeft(card, news);
+			addLeft(card, newsLine(flip.getNews()));
 		}
 
 		clickable(card, flip.getItemId());
@@ -1561,10 +1565,41 @@ public class FlipsPanel extends PluginPanel {
 		return "Demand " + word + (trend.getRatio() != null ? ": " + trimNum(trend.getRatio()) + "× its usual volume" : "");
 	}
 
-	static String newsTip(app.geuncut.dto.NewsSignal news) {
-		String tip = "Recent news";
+	/** A link to the article when the server named one, otherwise the same words as plain text. */
+	private JLabel newsLine(app.geuncut.dto.NewsSignal news) {
+		String slug = news.getArticleSlug();
+		boolean linked = slug != null && !slug.isEmpty();
+		JLabel label = text(linked ? "Recent news ↗" : "Recent news", Theme.FAINT, Theme.SMALL);
+		label.setToolTipText(newsTip(news, linked));
+		if (linked) {
+			java.awt.Font plain = label.getFont();
+			java.awt.Font underlined = plain.deriveFont(java.util.Collections.singletonMap(
+					java.awt.font.TextAttribute.UNDERLINE, java.awt.font.TextAttribute.UNDERLINE_ON));
+			label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+			label.addMouseListener(new MouseAdapter() {
+				@Override
+				public void mouseClicked(MouseEvent event) {
+					onOpenNews.accept(slug);
+				}
+
+				@Override
+				public void mouseEntered(MouseEvent event) {
+					label.setFont(underlined);
+				}
+
+				@Override
+				public void mouseExited(MouseEvent event) {
+					label.setFont(plain);
+				}
+			});
+		}
+		return label;
+	}
+
+	static String newsTip(app.geuncut.dto.NewsSignal news, boolean linked) {
+		String tip = linked ? "Read the news on geuncut.app" : "Recent news";
 		if (news.getDirection() != null) {
-			tip += ": points " + news.getDirection();
+			tip += (linked ? " - " : ": ") + "points " + news.getDirection();
 		}
 		return news.getConfidence() != null ? tip + " (" + news.getConfidence() + "% confidence)" : tip;
 	}

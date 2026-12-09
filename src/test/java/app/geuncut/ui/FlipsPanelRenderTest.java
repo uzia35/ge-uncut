@@ -756,6 +756,47 @@ public class FlipsPanelRenderTest {
 		assertEquals("Demand rising: 1.4× its usual volume", rising.getToolTipText());
 	}
 
+	private static FlipsPanel panelWithNews(String newsJson, java.util.List<String> opened) {
+		FlipsPanel panel = newPanel();
+		panel.setOnOpenNews(opened::add);
+		panel.showFlips(new Gson().fromJson("{\"flips\":[{\"item_id\":383,\"name\":\"Marlin\",\"buy_price\":1,"
+				+ "\"target_sell_price\":2,\"quantity\":1,\"news\":" + newsJson + "}]}", FlipsResponse.class).getFlips(), true);
+		return panel;
+	}
+
+	@Test
+	public void newsWithASlugIsALinkThatOpensTheArticle() {
+		java.util.List<String> opened = new java.util.ArrayList<>();
+		FlipsPanel panel = panelWithNews("{\"direction\":\"up\",\"confidence\":80,\"article_slug\":\"marlin-boost\"}", opened);
+		JLabel link = findLabel(panel, "Recent news ↗");
+		assertNotNull(link);
+		assertEquals(java.awt.Cursor.HAND_CURSOR, link.getCursor().getType());
+		assertEquals("Read the news on geuncut.app - points up (80% confidence)", link.getToolTipText());
+		click(link);
+		assertEquals(java.util.Collections.singletonList("marlin-boost"), opened);
+	}
+
+	@Test
+	public void newsWithoutASlugStaysPlainText() {
+		java.util.List<String> opened = new java.util.ArrayList<>();
+		FlipsPanel panel = panelWithNews("{\"direction\":\"down\",\"confidence\":60}", opened);
+		assertNull(findLabel(panel, "Recent news ↗"));
+		JLabel plain = findLabel(panel, "Recent news");
+		assertNotNull(plain);
+		assertEquals("Recent news: points down (60% confidence)", plain.getToolTipText());
+		click(plain);
+		assertTrue(opened.isEmpty());
+	}
+
+	@Test
+	public void newsTooltipCopesWithMissingConfidence() {
+		FlipsPanel panel = panelWithNews("{\"direction\":\"up\",\"confidence\":null,\"article_slug\":\"x\"}",
+				new java.util.ArrayList<>());
+		assertEquals("Read the news on geuncut.app - points up", findLabel(panel, "Recent news ↗").getToolTipText());
+		FlipsPanel bare = panelWithNews("{\"article_slug\":\"x\"}", new java.util.ArrayList<>());
+		assertEquals("Read the news on geuncut.app", findLabel(bare, "Recent news ↗").getToolTipText());
+	}
+
 	@Test
 	public void finderCardsNoLongerSayMembersAndOnlyNewsGetsAGreyLine() {
 		FlipsPanel panel = newPanel();
