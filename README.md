@@ -8,7 +8,7 @@ Free. Backed by the full [geuncut.app](https://geuncut.app) toolkit.
 
 ![The GE Uncut panel in RuneLite: the flip finder](docs/screenshots/panel-finder.png)
 
-The panel is four tabs, in this order: **My Flips** (it opens first), **Finder**, **Movers** and **History**, all at RuneLite's native look. The sun/moon button in the header switches between light and dark mode. The picture above is the Finder.
+The panel is four tabs, in this order: **My Flips** (it opens first), **Finder**, **Movers** and **History**, all at RuneLite's native look. The picture above is the Finder.
 
 |  |  |  |
 |:--:|:--:|:--:|

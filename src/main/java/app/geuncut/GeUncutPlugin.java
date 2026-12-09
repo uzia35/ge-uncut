@@ -298,13 +298,11 @@ public class GeUncutPlugin extends Plugin {
 	}
 
 	private void installPanel() {
-		FlipsPanel.applyTheme(config.lightMode());
 		panel = new FlipsPanel(this::refreshFlips, this::linkAccount, this::unlinkAccount, this::openMovers,
 				this::openMyFlips, new ItemIconLoader(okHttpClient, itemManager), this::openItem, this::markNotFlip,
 				this::restoreFlip, this::trackPair);
 		BufferedImage icon = ImageUtil.loadImageResource(getClass(), "/geuncut_icon.png");
 		panel.setOnTabOpen(this::onTabOpened);
-		panel.setOnToggleTheme(this::toggleLightMode);
 		panel.applyOfferSettings(config.autoFillOffers(), config.offerAdjustPercent());
 		panel.setOnOfferSettingsChange(this::saveOfferSettings);
 		panel.applySavedScanBars(config.minProfit(), config.minRoi());
@@ -316,45 +314,6 @@ public class GeUncutPlugin extends Plugin {
 				.panel(panel)
 				.build();
 		clientToolbar.addNavigation(navButton);
-	}
-
-	/**
-	 * Swing colours are fixed when a panel is built, so a theme change builds a new one. It carries over what
-	 * was open (sidebar, tab, Settings fold, link code) and the game-driven state, so it looks like a recolour.
-	 */
-	private void rethemePanel() {
-		boolean wasOpen = panel.isShowing();
-		FlipsPanel.View view = panel.view();
-		clientToolbar.removeNavigation(navButton);
-		installPanel();
-		panel.restore(view);
-		if (wasOpen) {
-			clientToolbar.openPanel(navButton);
-		}
-		clientThread.invokeLater(() -> {
-			boolean loggedIn = client.getGameState() == GameState.LOGGED_IN;
-			long hash = loggedIn ? client.getAccountHash() : -1;
-			FlipsPanel target = panel;
-			SwingUtilities.invokeLater(() -> {
-				target.setGameActive(loggedIn);
-				if (hash != -1) {
-					target.setLoggedInAccount(Long.toString(hash));
-				}
-			});
-			pushOffers();
-		});
-		refreshFlips();
-		refreshMovers();
-		refreshPositions();
-	}
-
-	/** Flips the same "Light mode" setting as RuneLite's config panel; onConfigChanged re-themes the panel. */
-	private void toggleLightMode() {
-		flipLightMode(configManager, config);
-	}
-
-	static void flipLightMode(ConfigManager configManager, GeUncutConfig config) {
-		configManager.setConfiguration(GeUncutConfig.GROUP, "lightMode", !config.lightMode());
 	}
 
 	@Subscribe
@@ -371,12 +330,7 @@ public class GeUncutPlugin extends Plugin {
 			FlipsPanel target = panel;
 			SwingUtilities.invokeLater(
 					() -> target.applyOfferSettings(config.autoFillOffers(), config.offerAdjustPercent()));
-			return;
 		}
-		if (!"lightMode".equals(event.getKey())) {
-			return;
-		}
-		SwingUtilities.invokeLater(this::rethemePanel);
 	}
 
 	@Override

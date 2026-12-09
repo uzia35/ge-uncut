@@ -94,13 +94,10 @@ public class FlipsPanel extends PluginPanel {
 	private PositionsResponse historyResponse;
 	private int historyVisible = HISTORY_PAGE;
 	private java.util.function.Consumer<String> onTabOpen;
-	private Runnable onToggleTheme = () -> {
-	};
 	private final JLabel flipsUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private final JLabel historyUpdated = text("", Theme.MUTED, Theme.SMALL);
 	private JPanel flipsRefreshRow;
 	private JPanel flipsSummary;
-	private String linkCode;
 	private final JPanel flipsLinkBox = new JPanel();
 	private final JLabel flipsPrompt = new JLabel("", SwingConstants.CENTER);
 	private final JButton flipsLinkButton = styledButton("Link account");
@@ -189,10 +186,6 @@ public class FlipsPanel extends PluginPanel {
 	private final JButton upsell = styledButton("Link to unlock members flips");
 	private List<Flip> lastFlips = Collections.emptyList();
 	private boolean promptShowing;
-
-	public static void applyTheme(boolean light) {
-		Theme.apply(light ? Theme.Mode.LIGHT : Theme.Mode.DARK);
-	}
 
 	@Override
 	public Dimension getPreferredSize() {
@@ -356,36 +349,6 @@ public class FlipsPanel extends PluginPanel {
 		if (onTabOpen != null) {
 			onTabOpen.accept(key);
 		}
-	}
-
-	/** What the player has open in the panel, so a rebuilt panel (a theme change) can pick up where it was. */
-	public static final class View {
-		private final String tab;
-		private final boolean settingsOpen;
-		private final String linkCode;
-
-		private View(String tab, boolean settingsOpen, String linkCode) {
-			this.tab = tab;
-			this.settingsOpen = settingsOpen;
-			this.linkCode = linkCode;
-		}
-	}
-
-	public View view() {
-		return new View(activeTab, settingsBody.isVisible(), linkCode);
-	}
-
-	public void restore(View view) {
-		settingsBody.setVisible(view.settingsOpen);
-		syncSettingsSummary();
-		if (view.linkCode != null) {
-			showLinkCode(view.linkCode);
-		}
-		selectTab(view.tab);
-	}
-
-	public void setOnToggleTheme(Runnable onToggleTheme) {
-		this.onToggleTheme = onToggleTheme;
 	}
 
 	public void setOnTabOpen(java.util.function.Consumer<String> onTabOpen) {
@@ -1057,7 +1020,6 @@ public class FlipsPanel extends PluginPanel {
 	public void showFlips(List<Flip> flips, boolean linked) {
 		lastFlips = flips != null ? flips : Collections.emptyList();
 		promptShowing = false;
-		linkCode = null;
 		showFlipsPrompt(FLIPS_LINK_TEXT, "Link account");
 		setLinked(linked);
 		if (flipsRefreshRow != null) {
@@ -1113,7 +1075,6 @@ public class FlipsPanel extends PluginPanel {
 
 	public void showStatus(String message) {
 		promptShowing = true;
-		linkCode = null;
 		upsell.setVisible(false);
 		finderStatus.setVisible(true);
 		finderStatus.setText(message);
@@ -1129,7 +1090,6 @@ public class FlipsPanel extends PluginPanel {
 
 	public void showLinkPrompt() {
 		promptShowing = true;
-		linkCode = null;
 		setLinked(false);
 		upsell.setVisible(false);
 		finderStatus.setVisible(true);
@@ -1143,7 +1103,6 @@ public class FlipsPanel extends PluginPanel {
 	}
 
 	public void showLinkCode(String code) {
-		linkCode = code;
 		promptShowing = true;
 		upsell.setVisible(false);
 		finderStatus.setVisible(true);
@@ -1163,11 +1122,11 @@ public class FlipsPanel extends PluginPanel {
 		header.setBackground(Theme.SURFACE);
 		header.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-		JPanel brand = new JPanel(new BorderLayout(6, 0));
+		JPanel brand = new JPanel(new BorderLayout(8, 0));
 		brand.setBackground(Theme.SURFACE);
 		BufferedImage emblem = ImageUtil.loadImageResource(FlipsPanel.class, "/geuncut_icon.png");
-		JLabel logo = new JLabel(new ImageIcon(ImageUtil.resizeImage(emblem, 18, 18)));
-		JLabel name = text("GE Uncut", Theme.WHITE, Theme.BODY_BOLD.deriveFont(12f));
+		JLabel logo = new JLabel(new ImageIcon(ImageUtil.resizeImage(emblem, 20, 20)));
+		JLabel name = text("GE Uncut", Theme.WHITE, Theme.BODY_BOLD);
 		brand.add(logo, BorderLayout.WEST);
 		brand.add(name, BorderLayout.CENTER);
 
@@ -1178,11 +1137,9 @@ public class FlipsPanel extends PluginPanel {
 		status.setLayout(new BoxLayout(status, BoxLayout.X_AXIS));
 		status.setBackground(Theme.SURFACE);
 		status.add(linkStatus);
-		status.add(Box.createHorizontalStrut(4));
+		status.add(Box.createHorizontalStrut(8));
 		status.add(unlinkLink);
 		status.add(linkLink);
-		status.add(Box.createHorizontalStrut(4));
-		status.add(new ThemeToggle(() -> onToggleTheme.run()));
 		header.add(brand, BorderLayout.WEST);
 		header.add(status, BorderLayout.EAST);
 		return header;
@@ -1193,7 +1150,7 @@ public class FlipsPanel extends PluginPanel {
 		label.setOpaque(false);
 		label.setBorder(BorderFactory.createCompoundBorder(
 				BorderFactory.createLineBorder(border, 1, true),
-				BorderFactory.createEmptyBorder(3, 5, 3, 5)));
+				BorderFactory.createEmptyBorder(3, 9, 3, 9)));
 	}
 
 	private JPanel buildSummary() {

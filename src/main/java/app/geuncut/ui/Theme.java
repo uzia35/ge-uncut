@@ -11,74 +11,22 @@ final class Theme {
 	private Theme() {
 	}
 
-	enum Mode {
-		DARK, LIGHT
-	}
-
-	static Color SURFACE;
-	static Color RAISED;
-	static Color HOVER;
-	static Color LINE;
-	static Color LINE_STRONG;
-	static Color INK;
-	static Color WHITE;
-	static Color MUTED;
-	static Color FAINT;
-	static Color UP;
-	static Color DOWN;
-	static Color AMBER;
-	static Color INFO;
-	static Color LINKED;
-	static Color KNOB_INK;
-
-	private static Mode mode = Mode.DARK;
-
-	static {
-		apply(Mode.DARK);
-	}
-
-	static Mode mode() {
-		return mode;
-	}
-
-	static void apply(Mode target) {
-		mode = target;
-		if (target == Mode.LIGHT) {
-			// A soft grey ground, closer to RuneLite's dark frame than white, with slightly lighter cards.
-			SURFACE = new Color(0xCC, 0xCC, 0xCE);
-			RAISED = new Color(0xDA, 0xDA, 0xDC);
-			HOVER = new Color(0xE3, 0xE3, 0xE5);
-			LINE = new Color(0xBC, 0xBC, 0xBF);
-			LINE_STRONG = new Color(0xA6, 0xA6, 0xAA);
-			INK = new Color(0x1B, 0x1C, 0x20);
-			WHITE = new Color(0x0A, 0x0B, 0x0F);
-			MUTED = new Color(0x3A, 0x3C, 0x45);
-			FAINT = new Color(0x4A, 0x4D, 0x58);
-			UP = new Color(0x1C, 0x57, 0x38);
-			DOWN = new Color(0x8F, 0x2F, 0x28);
-			AMBER = new Color(0x7A, 0x5A, 0x2B);
-			INFO = new Color(0x2F, 0x55, 0x80);
-			LINKED = new Color(0x3F, 0x7B, 0x55);
-			KNOB_INK = new Color(0xF0, 0xF0, 0xF2);
-		} else {
-			// RuneLite's own panel greys (ColorScheme), so the panel blends with other plugins' panels.
-			SURFACE = ColorScheme.DARK_GRAY_COLOR;
-			RAISED = ColorScheme.DARKER_GRAY_COLOR;
-			HOVER = ColorScheme.DARKER_GRAY_HOVER_COLOR;
-			LINE = ColorScheme.BORDER_COLOR;
-			LINE_STRONG = ColorScheme.MEDIUM_GRAY_COLOR;
-			INK = ColorScheme.TEXT_COLOR;
-			WHITE = new Color(0xFF, 0xFF, 0xFF);
-			MUTED = ColorScheme.LIGHT_GRAY_COLOR;
-			FAINT = new Color(0x8C, 0x8C, 0x8C);
-			UP = new Color(0x9C, 0xC5, 0xA8);
-			DOWN = new Color(0xD6, 0x9A, 0x93);
-			AMBER = new Color(0xC4, 0xA5, 0x7A);
-			INFO = new Color(0x7F, 0x9F, 0xC4);
-			LINKED = new Color(0x7F, 0xA8, 0x8B);
-			KNOB_INK = new Color(0x10, 0x13, 0x0F);
-		}
-	}
+	// RuneLite's own panel greys (ColorScheme), so the panel blends with other plugins' panels.
+	static final Color SURFACE = ColorScheme.DARK_GRAY_COLOR;
+	static final Color RAISED = ColorScheme.DARKER_GRAY_COLOR;
+	static final Color HOVER = ColorScheme.DARKER_GRAY_HOVER_COLOR;
+	static final Color LINE = ColorScheme.BORDER_COLOR;
+	static final Color LINE_STRONG = ColorScheme.MEDIUM_GRAY_COLOR;
+	static final Color INK = ColorScheme.TEXT_COLOR;
+	static final Color WHITE = new Color(0xFF, 0xFF, 0xFF);
+	static final Color MUTED = ColorScheme.LIGHT_GRAY_COLOR;
+	static final Color FAINT = new Color(0x8C, 0x8C, 0x8C);
+	static final Color UP = new Color(0x9C, 0xC5, 0xA8);
+	static final Color DOWN = new Color(0xD6, 0x9A, 0x93);
+	static final Color AMBER = new Color(0xC4, 0xA5, 0x7A);
+	static final Color INFO = new Color(0x7F, 0x9F, 0xC4);
+	static final Color LINKED = new Color(0x7F, 0xA8, 0x8B);
+	static final Color KNOB_INK = new Color(0x10, 0x13, 0x0F);
 
 	static Color soft(Color base) {
 		return new Color(base.getRed(), base.getGreen(), base.getBlue(), 34);

@@ -13,7 +13,6 @@ import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 
 import app.geuncut.dto.FlipsResponse;
@@ -338,83 +337,15 @@ public class FlipsPanelRenderTest {
 		assertNotNull(findLabel(panel, "All movers on geuncut.app ↗"));
 	}
 
-	private static JComponent findToggle(Component component) {
-		if (component instanceof ThemeToggle) {
-			return (JComponent) component;
-		}
-		if (component instanceof Container) {
-			for (Component child : ((Container) component).getComponents()) {
-				JComponent found = findToggle(child);
-				if (found != null) {
-					return found;
-				}
-			}
-		}
-		return null;
-	}
-
 	@Test
-	public void headerToggleSwitchesThemeAndFitsNextToLinkControls() throws Exception {
-		try {
-			for (boolean light : new boolean[] { false, true }) {
-				FlipsPanel.applyTheme(light);
-				FlipsPanel panel = newPanel();
-				int[] clicks = { 0 };
-				panel.setOnToggleTheme(() -> clicks[0]++);
-				JComponent toggle = findToggle(panel);
-				assertNotNull(toggle);
-				assertEquals(light ? "Dark mode" : "Light mode", toggle.getToolTipText());
-				AbstractButton button = (AbstractButton) toggle;
-				assertEquals(light ? "Dark mode" : "Light mode", button.getAccessibleContext().getAccessibleName());
-				assertTrue(button.isFocusable());
-				button.doClick(0);
-				button.doClick(0);
-				assertEquals("a double-click flips the theme once", 1, clicks[0]);
-
-				// The header must hold logo, name, "Not linked", Link and the toggle inside the 205px content width with a gap to spare.
-				panel.setLinked(false);
-				paint(panel);
-				Component header = toggle.getParent().getParent();
-				int width = header.getPreferredSize().width;
-				assertTrue("header needs " + width + "px", width <= PANEL_WIDTH - 20 - 8);
-				panel.setLinked(true);
-				paint(panel);
-				assertTrue("linked header needs " + header.getPreferredSize().width + "px",
-						header.getPreferredSize().width <= PANEL_WIDTH - 20 - 8);
-				assertTrue(toggle.getWidth() > 0 && toggle.getX() + toggle.getWidth() <= header.getWidth());
-			}
-		} finally {
-			FlipsPanel.applyTheme(false);
-		}
-	}
-
-	@Test
-	public void rebuiltPanelPicksUpTabSettingsAndLinkCodeAndOffers() throws Exception {
-		FlipsPanel old = newPanel();
-		old.showActiveFlips(new Gson().fromJson("{\"summary\":{\"flips\":3}}", PositionsResponse.class));
-		old.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), false);
-		old.selectTab("movers");
-		click(findLabel(old, "Settings"));
-		old.showLinkCode("ABCD-1234");
-		FlipsPanel.View view = old.view();
-
-		// What the plugin does on a theme change: a new panel, the view restored, offers pushed again.
-		FlipsPanel.applyTheme(true);
-		try {
-			FlipsPanel fresh = newPanel();
-			fresh.restore(view);
-			fresh.showOffers(java.util.Collections.singletonList(
-					offer(0, 22124, "buy", "buying", 5, 10, 100, 500)),
-					java.util.Collections.singletonMap(22124, "Superior dragon bones"));
-			assertEquals("movers", fresh.activeTab());
-			java.lang.reflect.Field bodyField = FlipsPanel.class.getDeclaredField("settingsBody");
-			bodyField.setAccessible(true);
-			assertTrue("the Settings fold stays open", ((Component) bodyField.get(fresh)).isVisible());
-			assertNotNull("the link code stays up", findLabelContaining(fresh, "ABCD-1234"));
-			assertNotNull(findLabel(fresh, "Superior dragon bones"));
-			assertNotNull(findLabelStarting(fresh, "Slot 1 · Buying"));
-		} finally {
-			FlipsPanel.applyTheme(false);
+	public void headerFitsLogoNameAndTheLinkControlInThePanelWidth() throws Exception {
+		FlipsPanel panel = newPanel();
+		for (boolean linked : new boolean[] { false, true }) {
+			panel.setLinked(linked);
+			paint(panel);
+			Component header = findLabel(panel, "GE Uncut").getParent().getParent();
+			assertTrue("header needs " + header.getPreferredSize().width + "px",
+					header.getPreferredSize().width <= PANEL_WIDTH - 20);
 		}
 	}
 
@@ -1174,25 +1105,6 @@ public class FlipsPanelRenderTest {
 			listener.mouseClicked(click);
 		}
 		assertEquals(7L, captured[0]);
-	}
-
-	@Test
-	public void rendersLightThemePanel() throws Exception {
-		Runnable noop = () -> {
-		};
-		IntConsumer noopItem = item -> {
-		};
-		FlipsResponse response = new Gson().fromJson(FLIPS_JSON, FlipsResponse.class);
-		try {
-			FlipsPanel.applyTheme(true);
-			FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), noopItem, noopArchive, noopArchive, noopArchive);
-			panel.showFlips(response.getFlips(), true);
-			BufferedImage light = paint(panel);
-			write(light, "panel-light.png");
-			assertTrue("light surface is a soft grey, not white", new Color(light.getRGB(4, 4)).getRed() > 0xB0 && new Color(light.getRGB(4, 4)).getRed() < 0xE0);
-		} finally {
-			FlipsPanel.applyTheme(false);
-		}
 	}
 
 	private static void collectAllLabelTexts(Component component, java.util.List<String> out) {

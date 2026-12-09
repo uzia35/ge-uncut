@@ -16,11 +16,6 @@ public interface GeUncutConfig extends Config {
 		return "";
 	}
 
-	@ConfigItem(keyName = "lightMode", name = "Light mode", description = "Use a light panel theme instead of the default dark", position = 2)
-	default boolean lightMode() {
-		return false;
-	}
-
 	@ConfigItem(keyName = "autoFillOffers", name = "Show GE price tips", description = "Shows the item's live buy and sell price in the GE offer prompt, with how recently each last traded - click a price to enter it", position = 3)
 	default boolean autoFillOffers() {
 		return true;
