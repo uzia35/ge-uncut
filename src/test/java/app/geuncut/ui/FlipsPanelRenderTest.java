@@ -810,15 +810,22 @@ public class FlipsPanelRenderTest {
 	}
 
 	@Test
-	public void newsArrowGoesBeforeTheTitleIsCut() {
+	public void newsArrowIsKeptAndTheTitleIsCutInsteadOfIt() {
 		java.awt.FontMetrics metrics = new JLabel().getFontMetrics(Theme.SMALL);
 		app.geuncut.dto.NewsSignal news = app.geuncut.dto.NewsSignal.builder()
 				.articleSlug("s").articleTitle("A fairly long headline about prices").build();
-		String base = "News: A fairly long headline about prices";
-		int withArrow = metrics.stringWidth(base + " ↗");
-		assertEquals(base + " ↗", FlipsPanel.newsText(news, withArrow, metrics));
-		assertEquals(base, FlipsPanel.newsText(news, withArrow - 1, metrics));
-		assertEquals("a title that never fits is left to the label's ellipsis", base, FlipsPanel.newsText(news, 20, metrics));
+		String full = "News: A fairly long headline about prices ↗";
+		assertEquals(full, FlipsPanel.newsText(news, metrics.stringWidth(full), metrics));
+		int tight = metrics.stringWidth(full) - 1;
+		String cut = FlipsPanel.newsText(news, tight, metrics);
+		assertTrue(cut, cut.endsWith("… ↗") && cut.startsWith("News: A fairly"));
+		assertTrue(metrics.stringWidth(cut) <= tight);
+		String tiny = FlipsPanel.newsText(news, 30, metrics);
+		assertTrue("the arrow survives even a very narrow line: " + tiny, tiny.endsWith("↗"));
+		app.geuncut.dto.NewsSignal noLink = app.geuncut.dto.NewsSignal.builder()
+				.articleTitle("A fairly long headline about prices").build();
+		assertEquals("no slug: no arrow, the label ellipsizes", "News: A fairly long headline about prices",
+				FlipsPanel.newsText(noLink, 30, metrics));
 		assertEquals("Recent news ↗", FlipsPanel.newsText(
 				app.geuncut.dto.NewsSignal.builder().articleSlug("s").articleTitle("  ").build(), 200, metrics));
 		assertEquals("Recent news", FlipsPanel.newsText(app.geuncut.dto.NewsSignal.builder().build(), 200, metrics));

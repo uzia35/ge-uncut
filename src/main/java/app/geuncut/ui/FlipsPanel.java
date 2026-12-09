@@ -1568,13 +1568,13 @@ public class FlipsPanel extends PluginPanel {
 
 	/**
 	 * The news headline on one line ("News: Title"), a link to the article when the server named one. The
-	 * label shrinks with an ellipsis; the arrow is dropped before the title is cut.
+	 * title is cut with an ellipsis, never the link arrow.
 	 */
 	private JLabel newsLine(app.geuncut.dto.NewsSignal news) {
 		String slug = news.getArticleSlug();
 		boolean linked = slug != null && !slug.isEmpty();
 		JLabel label = text("", Theme.FAINT, Theme.SMALL);
-		label.setText(newsText(news, CONTENT_WIDTH, label.getFontMetrics(label.getFont())));
+		label.setText(newsText(news, CONTENT_WIDTH - 2, label.getFontMetrics(label.getFont())));
 		label.setToolTipText(newsTip(news, linked));
 		label.setMinimumSize(new Dimension(0, label.getPreferredSize().height));
 		if (linked) {
@@ -1602,7 +1602,7 @@ public class FlipsPanel extends PluginPanel {
 		return label;
 	}
 
-	/** "News: Title ↗" when it fits, "News: Title" when only the arrow does not, "Recent news" without a title. */
+	/** "News: Title ↗" (title cut with an ellipsis to keep the arrow), "News: Title" without a slug, "Recent news" without a title. */
 	static String newsText(app.geuncut.dto.NewsSignal news, int available, java.awt.FontMetrics metrics) {
 		boolean linked = news.getArticleSlug() != null && !news.getArticleSlug().isEmpty();
 		String title = news.getArticleTitle() == null ? "" : news.getArticleTitle().trim();
@@ -1610,7 +1610,15 @@ public class FlipsPanel extends PluginPanel {
 			return linked ? "Recent news ↗" : "Recent news";
 		}
 		String text = "News: " + title;
-		return linked && metrics.stringWidth(text + " ↗") <= available ? text + " ↗" : text;
+		if (!linked) {
+			return text;
+		}
+		// The arrow is reserved first: the title gives up characters (and gains an ellipsis) to keep it.
+		String shown = title;
+		while (!shown.isEmpty() && metrics.stringWidth("News: " + shown + (shown.equals(title) ? "" : "…") + " ↗") > available) {
+			shown = shown.substring(0, shown.length() - 1).trim();
+		}
+		return "News: " + shown + (shown.equals(title) ? "" : "…") + " ↗";
 	}
 
 	static String newsTip(app.geuncut.dto.NewsSignal news, boolean linked) {
