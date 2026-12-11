@@ -1,5 +1,7 @@
 package app.geuncut;
 
+import app.geuncut.tracker.ItemSinkTracker;
+import app.geuncut.tracker.OfferStateRecorder;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -69,6 +71,7 @@ public class ItemChartIntegrationTest {
 		doAnswer(call -> { ((Runnable) call.getArgument(0)).run(); return null; })
 				.when(clientThread).invoke(any(Runnable.class));
 		put(plugin, "itemHistory", new ItemHistoryService(api));
+		put(plugin, "itemSink", new ItemSinkTracker(mock(OfferStateRecorder.class)));
 		overlay = (OfferPriceOverlay) get(plugin, "offerOverlay");
 	}
 
