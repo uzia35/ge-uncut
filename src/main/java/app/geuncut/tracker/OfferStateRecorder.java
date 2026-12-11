@@ -36,17 +36,7 @@ public class OfferStateRecorder {
 	public static OfferState stateOf(int slot, GrandExchangeOffer offer, Instant observedAt) {
 		GrandExchangeOfferState state = offer.getState();
 		if (state == null || state == GrandExchangeOfferState.EMPTY) {
-			return OfferState.builder()
-					.slot(slot)
-					.state("empty")
-					.itemId(0)
-					.side(null)
-					.priceEach(0)
-					.quantityTotal(0)
-					.quantityFilled(0)
-					.spent(0)
-					.observedAt(observedAt.toString())
-					.build();
+			return emptyState(slot, observedAt);
 		}
 		return OfferState.builder()
 				.slot(slot)
@@ -57,6 +47,20 @@ public class OfferStateRecorder {
 				.quantityTotal(offer.getTotalQuantity())
 				.quantityFilled(offer.getQuantitySold())
 				.spent(offer.getSpent())
+				.observedAt(observedAt.toString())
+				.build();
+	}
+
+	public static OfferState emptyState(int slot, Instant observedAt) {
+		return OfferState.builder()
+				.slot(slot)
+				.state("empty")
+				.itemId(0)
+				.side(null)
+				.priceEach(0)
+				.quantityTotal(0)
+				.quantityFilled(0)
+				.spent(0)
 				.observedAt(observedAt.toString())
 				.build();
 	}

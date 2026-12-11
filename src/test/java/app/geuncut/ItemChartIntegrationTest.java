@@ -1,5 +1,7 @@
 package app.geuncut;
 
+import app.geuncut.tracker.ItemSinkTracker;
+import app.geuncut.tracker.OfferStateRecorder;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -69,7 +71,23 @@ public class ItemChartIntegrationTest {
 		doAnswer(call -> { ((Runnable) call.getArgument(0)).run(); return null; })
 				.when(clientThread).invoke(any(Runnable.class));
 		put(plugin, "itemHistory", new ItemHistoryService(api));
+		put(plugin, "itemSink", new ItemSinkTracker(mock(OfferStateRecorder.class)));
 		overlay = (OfferPriceOverlay) get(plugin, "offerOverlay");
+	}
+
+	@Test
+	public void aSinkPriceVarpThatIsNotSixtyFourBitIsReadAsThirtyTwoBit() {
+		when(client.getVarpLongValue(anyInt())).thenThrow(new IllegalArgumentException("not a long varp"));
+		plugin.onGameTick(new GameTick());
+		verify(client, atLeastOnce()).getVarpValue(net.runelite.api.gameval.VarPlayerID.GE_ITEMSINK_PRICE_LONG_0);
+	}
+
+	@Test
+	public void aFailingSinkCheckDoesNotStopTheRestOfTheTick() throws Exception {
+		when(client.getGrandExchangeOffers()).thenThrow(new IllegalStateException("boom"));
+		select();
+		plugin.onGameTick(new GameTick());
+		assertEquals(536, snapshot().getItemId());
 	}
 
 	@Test
