@@ -95,12 +95,43 @@ public class ItemSinkTrackerTest {
 	}
 
 	@Test
-	public void collectingAnAlreadyKnownSaleBooksNothing() {
+	public void collectingASaleKnownFromLoginRecordsOnlyAnEmpty() {
 		sink(3, HELM, PRICE);
 		settle();
 		items[3] = -1;
 		tick();
+		assertEquals(1, logged().size());
+		assertEquals("empty", logged().get(0).getState());
+		assertEquals(3, logged().get(0).getSlot());
+	}
+
+	@Test
+	public void aSecondIdenticalSaleAfterARelogBooks() {
+		settle();
+		sink(3, HELM, PRICE);
+		tick();
+		tracker.reset();
+		settle();
+		items[3] = -1;
+		tick();
+		sink(3, HELM, PRICE);
+		tick();
+		assertEquals(3, logged().size());
+		assertEquals("sold", logged().get(0).getState());
+		assertEquals("empty", logged().get(1).getState());
+		assertEquals("sold", logged().get(2).getState());
+	}
+
+	@Test
+	public void zeroInTheItemVarpIsNoSale() {
+		java.util.Arrays.fill(items, 0);
+		settle();
+		tick();
 		assertTrue(logged().isEmpty());
+		sink(2, HELM, PRICE);
+		tick();
+		assertEquals(1, logged().size());
+		assertEquals(HELM, logged().get(0).getItemId());
 	}
 
 	@Test
@@ -178,21 +209,22 @@ public class ItemSinkTrackerTest {
 		items[0] = -1;
 		tick();
 		sink(0, HELM, PRICE);
-		tick();
-		tick();
+		settle();
 		tick();
 		assertEquals(1, logged().size());
 		assertEquals("sold", logged().get(0).getState());
 	}
 
 	@Test
-	public void aSaleThatArrivesDuringTheLoadingBurstIsNotBooked() {
+	public void aSaleThatLandsDuringAHopIsBookedOnceTheVarpsSettle() {
 		settle();
 		tracker.disarm();
 		sink(5, HELM, PRICE);
 		settle();
 		tick();
-		assertTrue(logged().isEmpty());
+		assertEquals(1, logged().size());
+		assertEquals(5, logged().get(0).getSlot());
+		assertEquals("sold", logged().get(0).getState());
 	}
 
 	@Test

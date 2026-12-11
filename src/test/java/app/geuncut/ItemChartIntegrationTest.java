@@ -76,6 +76,21 @@ public class ItemChartIntegrationTest {
 	}
 
 	@Test
+	public void aSinkPriceVarpThatIsNotSixtyFourBitIsReadAsThirtyTwoBit() {
+		when(client.getVarpLongValue(anyInt())).thenThrow(new IllegalArgumentException("not a long varp"));
+		plugin.onGameTick(new GameTick());
+		verify(client, atLeastOnce()).getVarpValue(net.runelite.api.gameval.VarPlayerID.GE_ITEMSINK_PRICE_LONG_0);
+	}
+
+	@Test
+	public void aFailingSinkCheckDoesNotStopTheRestOfTheTick() throws Exception {
+		when(client.getGrandExchangeOffers()).thenThrow(new IllegalStateException("boom"));
+		select();
+		plugin.onGameTick(new GameTick());
+		assertEquals(536, snapshot().getItemId());
+	}
+
+	@Test
 	public void selectionAndClientFramesSupplyLogicalViewportBounds() {
 		when(client.getViewportXOffset()).thenReturn(4);
 		when(client.getViewportYOffset()).thenReturn(4);

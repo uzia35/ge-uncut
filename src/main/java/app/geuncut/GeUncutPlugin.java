@@ -373,8 +373,11 @@ public class GeUncutPlugin extends Plugin {
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event) {
 		GameState current = event.getGameState();
-		// The sink varps are unreliable until the login burst or loading screen is over.
-		itemSink.disarm();
+		// The sink varps are re-sent after a login, hop or reconnect; a loading screen keeps them.
+		if (current == GameState.LOGGING_IN || current == GameState.HOPPING
+				|| current == GameState.CONNECTION_LOST) {
+			itemSink.disarm();
+		}
 		if (current == GameState.LOGIN_SCREEN || current == GameState.HOPPING
 				|| current == GameState.CONNECTION_LOST) {
 			clearOffer();
@@ -521,7 +524,12 @@ public class GeUncutPlugin extends Plugin {
 	@Subscribe
 	public void onGameTick(GameTick event) {
 		refreshSelectedItem();
-		pollItemSink();
+		try {
+			pollItemSink();
+		} catch (RuntimeException e) {
+			// Never let the sink check stop price tips and autofill below.
+			log.debug("event=item_sink_poll_failed", e);
+		}
 		if (!config.autoFillOffers()) {
 			clearPriceTips();
 			return;
@@ -596,11 +604,21 @@ public class GeUncutPlugin extends Plugin {
 		boolean[] slotEmpty = new boolean[ItemSinkTracker.SLOTS];
 		for (int slot = 0; slot < ItemSinkTracker.SLOTS; slot++) {
 			items[slot] = client.getVarpValue(ITEM_SINK_OBJ_VARPS[slot]);
-			prices[slot] = client.getVarpLongValue(ITEM_SINK_PRICE_VARPS[slot]);
+			prices[slot] = varpLong(ITEM_SINK_PRICE_VARPS[slot]);
 			slotEmpty[slot] = offers == null || slot >= offers.length || offers[slot] == null
 					|| offers[slot].getState() == GrandExchangeOfferState.EMPTY;
 		}
 		itemSink.onTick(items, prices, slotEmpty, Instant.now());
+	}
+
+	// getVarpLongValue throws for a varp the client has not typed as 64-bit (some *_LONG varps were
+	// 32-bit in RuneLite 1.13.1); the 32-bit value then holds the whole price (GE prices fit in an int).
+	private long varpLong(int varp) {
+		try {
+			return client.getVarpLongValue(varp);
+		} catch (IllegalArgumentException e) {
+			return client.getVarpValue(varp);
+		}
 	}
 
 	private void clearOffer() {

@@ -19,14 +19,14 @@ import lombok.extern.slf4j.Slf4j;
 public class ItemSinkTracker {
 	public static final int SLOTS = 8;
 	static final int NONE = -1;
-	/** Ticks to wait after a (re)login, hop or loading screen before the varps count as settled. */
-	static final int SETTLE_TICKS = 2;
+	/** Ticks to wait after a login, hop or reconnect before the varps count as settled. */
+	static final int SETTLE_TICKS = 5;
 
 	private final OfferStateRecorder recorder;
 	private final int[] known = new int[SLOTS];
 	private final int[] pending = new int[SLOTS];
-	private final boolean[] reported = new boolean[SLOTS];
 	private boolean armed;
+	private boolean fresh;
 	private int settled;
 
 	@Inject
@@ -35,78 +35,87 @@ public class ItemSinkTracker {
 		reset();
 	}
 
-	/** Not in a stable logged-in state (hop, loading, login burst): ignore the varps until they settle. */
+	/** Login burst, hop or reconnect: ignore the varps until they settle. */
 	public synchronized void disarm() {
 		armed = false;
 		settled = 0;
 	}
 
-	/** Account gone: forget everything. */
+	/** New account or plugin start: nothing is known, so whatever the varps show then was sold earlier. */
 	public synchronized void reset() {
 		disarm();
+		fresh = true;
 		for (int slot = 0; slot < SLOTS; slot++) {
 			known[slot] = NONE;
 			pending[slot] = NONE;
-			reported[slot] = false;
 		}
 	}
 
 	/**
-	 * @param items sink item id per slot, -1 when none
+	 * @param items sink item id per slot, -1 (or 0) when none
 	 * @param prices sink sale price per slot (gross)
 	 * @param slotEmpty whether the slot's real GrandExchangeOffer is EMPTY
 	 */
 	public synchronized void onTick(int[] items, long[] prices, boolean[] slotEmpty, Instant now) {
 		if (!armed) {
 			if (++settled >= SETTLE_TICKS) {
-				snapshot(items, slotEmpty, now);
+				settle(items, slotEmpty, now);
 			}
 			return;
 		}
 		for (int slot = 0; slot < SLOTS; slot++) {
-			int item = items[slot];
-			if (item != known[slot]) {
-				if (known[slot] != NONE) {
-					collected(slot, slotEmpty[slot], now);
-				}
-				if (item != NONE) {
-					pending[slot] = item;
-				}
-				known[slot] = item;
-			}
+			change(slot, item(items[slot]), slotEmpty[slot], now);
 			if (pending[slot] != NONE && slotEmpty[slot] && prices[slot] > 0) {
 				report(slot, pending[slot], prices[slot], now);
 			}
 		}
 	}
 
-	// Sales already there when the varps settled were made earlier and are not reported again; a sale
-	// that was still waiting for its real slot to empty before the hop is kept.
-	private void snapshot(int[] items, boolean[] slotEmpty, Instant now) {
+	// After a fresh start, a sale already showing was made before and is not reported. After a hop or
+	// reconnect the slots are still known, so a change across the gap is real: a new sale or a collection.
+	private void settle(int[] items, boolean[] slotEmpty, Instant now) {
 		for (int slot = 0; slot < SLOTS; slot++) {
-			if (known[slot] != NONE && items[slot] == NONE) {
-				collected(slot, slotEmpty[slot], now);
-			}
-			if (pending[slot] != items[slot]) {
+			int item = item(items[slot]);
+			if (fresh) {
+				known[slot] = item;
 				pending[slot] = NONE;
+			} else {
+				change(slot, item, slotEmpty[slot], now);
 			}
-			known[slot] = items[slot];
 		}
+		fresh = false;
 		armed = true;
 	}
 
+	private void change(int slot, int item, boolean slotEmpty, Instant now) {
+		if (item == known[slot]) {
+			return;
+		}
+		if (known[slot] != NONE) {
+			collected(slot, slotEmpty, now);
+		}
+		if (item != NONE) {
+			pending[slot] = item;
+		}
+		known[slot] = item;
+	}
+
 	private void collected(int slot, boolean slotEmpty, Instant now) {
-		pending[slot] = NONE;
-		if (reported[slot] && slotEmpty) {
+		if (pending[slot] != NONE) {
+			log.debug("event=item_sink_sale_dropped slot={} item={} reason=collected_before_slot_emptied",
+					slot, pending[slot]);
+			pending[slot] = NONE;
+		}
+		// Recorded even for a sale reported before a relogin: the recorder drops a repeated EMPTY, and
+		// without it a second identical sale in the slot would read as the same offer.
+		if (slotEmpty) {
 			recorder.record(OfferStateRecorder.emptyState(slot, now));
 			log.debug("event=item_sink_collected slot={}", slot);
 		}
-		reported[slot] = false;
 	}
 
 	private void report(int slot, int item, long price, Instant now) {
 		pending[slot] = NONE;
-		reported[slot] = true;
 		recorder.record(OfferState.builder()
 				.slot(slot)
 				.state("sold")
@@ -119,5 +128,9 @@ public class ItemSinkTracker {
 				.observedAt(now.toString())
 				.build());
 		log.debug("event=item_sink_sale slot={} item={} price={}", slot, item, price);
+	}
+
+	private static int item(int varp) {
+		return varp > 0 ? varp : NONE;
 	}
 }
