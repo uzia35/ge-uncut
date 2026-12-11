@@ -7,7 +7,6 @@ import java.util.List;
 import app.geuncut.api.ApiFailure;
 import app.geuncut.api.GeUncutApi;
 import app.geuncut.dto.FlipsResponse;
-import app.geuncut.dto.GeHistoryRow;
 import app.geuncut.dto.GeOffer;
 import app.geuncut.dto.ItemPrice;
 import app.geuncut.dto.ItemHistory;
@@ -39,13 +38,11 @@ class MockGeUncutApi implements GeUncutApi {
 	final List<String> postedStatesAccounts = new ArrayList<>();
 	int fillsBooked;
 	final List<List<GeOffer>> postedOffers = new ArrayList<>();
-	final List<List<GeHistoryRow>> postedHistory = new ArrayList<>();
 	final List<Long> archivedPositions = new ArrayList<>();
 	final List<Long> restoredPositions = new ArrayList<>();
 	final List<Long> trackedPairs = new ArrayList<>();
 	boolean failNextArchive;
 	PositionsResponse archivedResponse;
-	String lastHistoryAccountHash;
 	String lastOffersAccountHash;
 	String lastOffersSyncedAt;
 	int pollCount;
@@ -173,13 +170,6 @@ class MockGeUncutApi implements GeUncutApi {
 		lastOffersAccountHash = accountHash;
 		lastOffersSyncedAt = syncedAt;
 		postedOffers.add(new ArrayList<>(offers));
-		onSuccess.run();
-	}
-
-	@Override
-	public void postGeHistory(String accountHash, List<GeHistoryRow> rows, Runnable onSuccess, Consumer<ApiFailure> onError) {
-		lastHistoryAccountHash = accountHash;
-		postedHistory.add(new ArrayList<>(rows));
 		onSuccess.run();
 	}
 
