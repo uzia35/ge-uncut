@@ -23,6 +23,7 @@ import app.geuncut.api.impl.HttpGeUncutApi;
 import app.geuncut.config.GeUncutConfig;
 import app.geuncut.dto.GeOffer;
 import app.geuncut.dto.ItemPrice;
+import app.geuncut.tracker.ItemSinkTracker;
 import app.geuncut.tracker.OfferAutofill;
 import app.geuncut.tracker.PriceHint;
 import app.geuncut.service.FlipsService;
@@ -57,6 +58,7 @@ import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.GrandExchangeOfferChanged;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.FontID;
 import net.runelite.api.GameState;
 import net.runelite.api.GrandExchangeOfferState;
@@ -164,6 +166,9 @@ public class GeUncutPlugin extends Plugin {
 	private BuyLimitTracker buyLimits;
 
 	@Inject
+	private ItemSinkTracker itemSink;
+
+	@Inject
 	private ScheduledExecutorService executor;
 
 	private FlipsPanel panel;
@@ -220,6 +225,16 @@ public class GeUncutPlugin extends Plugin {
 	private final Map<Integer, Long> priceFetchedAt = new ConcurrentHashMap<>();
 	private final Set<Integer> priceInFlight = ConcurrentHashMap.newKeySet();
 
+	private static final int[] ITEM_SINK_OBJ_VARPS = {
+			VarPlayerID.GE_ITEMSINK_OBJ_0, VarPlayerID.GE_ITEMSINK_OBJ_1, VarPlayerID.GE_ITEMSINK_OBJ_2,
+			VarPlayerID.GE_ITEMSINK_OBJ_3, VarPlayerID.GE_ITEMSINK_OBJ_4, VarPlayerID.GE_ITEMSINK_OBJ_5,
+			VarPlayerID.GE_ITEMSINK_OBJ_6, VarPlayerID.GE_ITEMSINK_OBJ_7 };
+	private static final int[] ITEM_SINK_PRICE_VARPS = {
+			VarPlayerID.GE_ITEMSINK_PRICE_LONG_0, VarPlayerID.GE_ITEMSINK_PRICE_LONG_1,
+			VarPlayerID.GE_ITEMSINK_PRICE_LONG_2, VarPlayerID.GE_ITEMSINK_PRICE_LONG_3,
+			VarPlayerID.GE_ITEMSINK_PRICE_LONG_4, VarPlayerID.GE_ITEMSINK_PRICE_LONG_5,
+			VarPlayerID.GE_ITEMSINK_PRICE_LONG_6, VarPlayerID.GE_ITEMSINK_PRICE_LONG_7 };
+
 	private static final int POSITIONS_POLL_SECONDS = 30;
 	private static final int POST_FILL_REFRESH_SECONDS = 8;
 
@@ -239,6 +254,7 @@ public class GeUncutPlugin extends Plugin {
 			startPositionsPoll();
 		}
 		offerRecorder.reset();
+		itemSink.reset();
 		if (client.getGameState() == GameState.LOGGED_IN) {
 			offerRecorder.onLoggedIn(client.getAccountHash());
 		}
@@ -349,6 +365,7 @@ public class GeUncutPlugin extends Plugin {
 		clientToolbar.removeNavigation(navButton);
 		clientThread.invoke(() -> {
 			offerRecorder.reset();
+			itemSink.reset();
 			buyLimits.reset();
 		});
 	}
@@ -356,6 +373,8 @@ public class GeUncutPlugin extends Plugin {
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event) {
 		GameState current = event.getGameState();
+		// The sink varps are unreliable until the login burst or loading screen is over.
+		itemSink.disarm();
 		if (current == GameState.LOGIN_SCREEN || current == GameState.HOPPING
 				|| current == GameState.CONNECTION_LOST) {
 			clearOffer();
@@ -363,6 +382,9 @@ public class GeUncutPlugin extends Plugin {
 		}
 		if (current == GameState.LOGIN_SCREEN || current == GameState.HOPPING) {
 			offerRecorder.reset();
+		}
+		if (current == GameState.LOGIN_SCREEN) {
+			itemSink.reset();
 		}
 		if (current == GameState.LOGGED_IN) {
 			long hash = client.getAccountHash();
@@ -499,6 +521,7 @@ public class GeUncutPlugin extends Plugin {
 	@Subscribe
 	public void onGameTick(GameTick event) {
 		refreshSelectedItem();
+		pollItemSink();
 		if (!config.autoFillOffers()) {
 			clearPriceTips();
 			return;
@@ -561,6 +584,23 @@ public class GeUncutPlugin extends Plugin {
 			lineX += cell + OFFER_LINE_GAP;
 		}
 		lastAutofillPrompt = promptKey;
+	}
+
+	private void pollItemSink() {
+		if (client.getGameState() != GameState.LOGGED_IN) {
+			return;
+		}
+		GrandExchangeOffer[] offers = client.getGrandExchangeOffers();
+		int[] items = new int[ItemSinkTracker.SLOTS];
+		long[] prices = new long[ItemSinkTracker.SLOTS];
+		boolean[] slotEmpty = new boolean[ItemSinkTracker.SLOTS];
+		for (int slot = 0; slot < ItemSinkTracker.SLOTS; slot++) {
+			items[slot] = client.getVarpValue(ITEM_SINK_OBJ_VARPS[slot]);
+			prices[slot] = client.getVarpLongValue(ITEM_SINK_PRICE_VARPS[slot]);
+			slotEmpty[slot] = offers == null || slot >= offers.length || offers[slot] == null
+					|| offers[slot].getState() == GrandExchangeOfferState.EMPTY;
+		}
+		itemSink.onTick(items, prices, slotEmpty, Instant.now());
 	}
 
 	private void clearOffer() {

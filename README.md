@@ -29,7 +29,7 @@ Open a buy or sell offer and the plugin brings the live market to the offer scre
 
 ## Automatic profit tracking
 
-Link your account and the plugin reports your own GE offer fills, so every flip tracks itself in "My Flips" on geuncut.app. No spreadsheets, no manual entry. My Flips also mirrors your live GE slots (working offers) with the game's own offer timers and the coins each offer has spent so far.
+Link your account and the plugin reports your own GE offer fills, so every flip tracks itself in "My Flips" on geuncut.app. No spreadsheets, no manual entry. My Flips also mirrors your live GE slots (working offers) with the game's own offer timers and the coins each offer has spent so far. Sales to the Grand Exchange tax item sink, which never show up as an offer in the slot, are tracked too.
 
 ![My Flips in the panel: a sell offer with the real price per item and what it has made so far](docs/screenshots/my-flips.png)
 
