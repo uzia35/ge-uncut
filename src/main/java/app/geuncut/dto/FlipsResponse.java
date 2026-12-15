@@ -25,4 +25,8 @@ public class FlipsResponse {
 
 	@SerializedName("min_roi_floor")
 	private final Double minRoiFloor;
+
+	/** The most gold this scan puts in one flip; null when it has no limit. */
+	@SerializedName("max_position_cost")
+	private final Long maxPositionCost;
 }

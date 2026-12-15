@@ -19,6 +19,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.TreeSet;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 import javax.swing.BorderFactory;
@@ -141,13 +143,16 @@ public class FlipsPanel extends PluginPanel {
 	// The risk is still sent: the server applies that fixed rule to signed-out players only when one is.
 	private JPanel riskRow;
 	private Component riskGap;
-	private static final String[] CAPITAL_PRESET_LABELS = { "1M gp", "10M gp", "50M gp", "100M gp" };
-	private static final String[] CAPITAL_PRESET_VALUES = { "1000000", "10000000", "50000000", "100000000" };
+	private static final List<Long> CAPITAL_PRESETS = List.of(1_000_000L, 10_000_000L, 50_000_000L, 100_000_000L);
 
-	private final FlatSelect capitalPicker = new FlatSelect(CAPITAL_PRESET_LABELS, CAPITAL_PRESET_VALUES, 0);
+	private final FlatSelect capitalPicker = new FlatSelect(
+			CAPITAL_PRESETS.stream().map(FlipsPanel::capitalLabel).toArray(String[]::new),
+			CAPITAL_PRESETS.stream().map(String::valueOf).toArray(String[]::new), 0);
+	/** The capital asked for (null = the one saved on the website). The picker shows at most the scan's limit. */
+	private Long capital = CAPITAL_PRESETS.get(0);
 	private boolean capitalTouched;
-	private static final String[] MIN_PROFIT_PRESET_LABELS = { "Any profit", "250k+", "1M+", "5M+" };
-	private static final String[] MIN_PROFIT_PRESET_VALUES = { "0", "250000", "1000000", "5000000" };
+	private static final String[] MIN_PROFIT_PRESET_LABELS = { "Any profit", "100k+", "250k+", "1M+" };
+	private static final String[] MIN_PROFIT_PRESET_VALUES = { "0", "100000", "250000", "1000000" };
 	private static final String[] MIN_ROI_PRESET_LABELS = { "Any margin", "1%+", "3%+", "5%+" };
 	private static final String[] MIN_ROI_PRESET_VALUES = { "0", "1", "3", "5" };
 	private final FlatSelect minProfitPicker = new FlatSelect(
@@ -266,6 +271,8 @@ public class FlipsPanel extends PluginPanel {
 		riskPicker.setOnChange(onRefresh);
 		capitalPicker.setOnChange(() -> {
 			capitalTouched = true;
+			String picked = capitalPicker.selectedValue();
+			capital = picked.isEmpty() ? null : Long.valueOf(picked);
 			syncSettingsSummary();
 			onRefresh.run();
 		});
@@ -498,13 +505,13 @@ public class FlipsPanel extends PluginPanel {
 		settingsSummary.setText(scanPicker.selectedLabel() + " · " + capitalShort(capitalPicker.selectedLabel()));
 	}
 
-	/** "100M gp" reads "100M"; the saved-capital choice "My capital (5.0M gp)" reads "5M". */
+	/** "100M gp" reads "100M"; the saved-capital choice "My capital (5M gp)" reads "5M". */
 	static String capitalShort(String label) {
 		String plain = label.replace(" gp", "");
 		if (plain.startsWith("My capital (") && plain.endsWith(")")) {
 			plain = plain.substring("My capital (".length(), plain.length() - 1);
 		}
-		return plain.replace(".0", "");
+		return plain;
 	}
 
 	private JPanel buildFlipsPane(Runnable onOpenWeb) {
@@ -606,28 +613,49 @@ public class FlipsPanel extends PluginPanel {
 	}
 
 	public Long selectedCapital() {
-		String value = capitalPicker.selectedValue();
-		return value.isEmpty() ? null : Long.valueOf(value);
+		return capital;
 	}
 
-	public void applyCapital(boolean linked, Long myCapital) {
+	/**
+	 * Offers the same amounts as the website. Each flip is sized on its own, so on a scan that puts at most
+	 * {@code perFlipLimit} in one flip, any capital above it gives the same list: the limit is the last choice.
+	 */
+	public void applyCapital(boolean linked, Long myCapital, Long perFlipLimit) {
 		boolean mine = linked && myCapital != null && myCapital > 0;
-		String[] labels = CAPITAL_PRESET_LABELS;
-		String[] values = CAPITAL_PRESET_VALUES;
-		if (mine) {
-			labels = prepend("My capital (" + shortGp(myCapital) + " gp)", CAPITAL_PRESET_LABELS);
-			values = prepend("", CAPITAL_PRESET_VALUES);
+		long limit = perFlipLimit != null && perFlipLimit > 0 ? perFlipLimit : Long.MAX_VALUE;
+		Long previous = capital;
+		if (!capitalTouched) {
+			capital = mine ? null : CAPITAL_PRESETS.get(0);
+		} else if (capital == null && !mine) {
+			capital = CAPITAL_PRESETS.get(0);
 		}
-		String previous = capitalPicker.selectedValue();
-		String desired = capitalTouched ? previous : (mine ? "" : CAPITAL_PRESET_VALUES[0]);
-		capitalPicker.setOptions(labels, values, desired);
+		TreeSet<Long> amounts = new TreeSet<>();
+		for (long preset : CAPITAL_PRESETS) {
+			amounts.add(Math.min(preset, limit));
+		}
+		if (capital != null) {
+			amounts.add(Math.min(capital, limit));
+		}
+		String[] labels = amounts.stream().map(FlipsPanel::capitalLabel).toArray(String[]::new);
+		String[] values = amounts.stream().map(String::valueOf).toArray(String[]::new);
+		if (mine) {
+			labels = prepend("My capital (" + capitalLabel(Math.min(myCapital, limit)) + ")", labels);
+			values = prepend("", values);
+		}
+		capitalPicker.setOptions(labels, values, capital == null ? "" : Long.toString(Math.min(capital, limit)));
 		syncSettingsSummary();
-		capitalPicker.setToolTipText(mine
-				? "My capital is the amount saved in your website settings - edit it on the Flip Finder page"
+		capitalPicker.setToolTipText(limit < Long.MAX_VALUE
+				? scanPicker.selectedLabel() + " puts up to " + capitalLabel(limit)
+						+ " in each flip. With more gold, run several flips at once."
+				: mine ? "My capital is the amount saved in your website settings - edit it on the Flip Finder page"
 				: null);
-		if (!capitalPicker.selectedValue().equals(previous)) {
+		if (!Objects.equals(capital, previous)) {
 			onRefresh.run();
 		}
+	}
+
+	private static String capitalLabel(long amount) {
+		return shortGp(amount).replace(".0", "") + " gp";
 	}
 
 	public Long selectedMinProfit() {
@@ -704,6 +732,10 @@ public class FlipsPanel extends PluginPanel {
 			values = prepend(mineValue, values);
 		}
 		String previous = picker.selectedValue();
+		if (touched && indexOf(values, previous) < 0) {
+			labels = prepend(picker.selectedLabel(), labels);
+			values = prepend(previous, values);
+		}
 		String desired = touched ? previous : (mine ? mineValue : "");
 		picker.setOptions(labels, values, desired);
 		picker.setToolTipText(mine
