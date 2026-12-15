@@ -66,6 +66,25 @@ public class OfferMathTest {
 	}
 
 	@Test
+	public void madeSoFarStopsAtTheItemsTheFlipBought() {
+		// 100 bought for the flip, 150 sold in one offer: the other 50 came from the bank.
+		assertEquals(Long.valueOf(100 * (21_000 - 420 - 20_065)),
+				OfferMath.madeSoFar(sell(150, 3_150_000), position().quantity(100).build(), "Dragon bones"));
+	}
+
+	@Test
+	public void madeSoFarTakesOffTheBondFeeTheServerTakesOff() {
+		Position.PositionBuilder bond = position().itemId(13190).quantity(1).buyPrice(10_000_000);
+		GeOffer sale = sell(1, 12_000_000);
+		assertEquals("estimated at 10% of the midpoint", Long.valueOf(900_000),
+				OfferMath.madeSoFar(sale, bond.build(), "Old school bond"));
+		assertEquals("what the player said they paid", Long.valueOf(1_000_000),
+				OfferMath.madeSoFar(sale, bond.bondFeePaidEach(1_000_000L).build(), "Old school bond"));
+		assertEquals("bought already tradeable", Long.valueOf(2_000_000),
+				OfferMath.madeSoFar(sale, bond.bondFeePaidEach(0L).build(), "Old school bond"));
+	}
+
+	@Test
 	public void madeSoFarIsOmittedWhenItCannotBeWorkedOut() {
 		assertNull("no matching position", OfferMath.madeSoFar(sell(500, 10_500_000), null, "Dragon bones"));
 		assertNull("nothing sold yet", OfferMath.madeSoFar(sell(0, 0), position().build(), "Dragon bones"));

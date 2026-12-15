@@ -31,9 +31,6 @@ public class Flip {
 
 	private final double roi;
 
-	@SerializedName("roi_per_day")
-	private final double roiPerDay;
-
 	@SerializedName("demand_trend")
 	private final DemandTrend demandTrend;
 

@@ -29,6 +29,9 @@ public class MarginCheck {
 
 	private final Long tax;
 
+	@SerializedName("conversion_fee")
+	private final Long conversionFee;
+
 	@SerializedName("occurred_at")
 	private final String occurredAt;
 }

@@ -13,12 +13,9 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 public class OfferStateRecorderTest {
@@ -28,14 +25,12 @@ public class OfferStateRecorderTest {
 	private static final Instant T0 = Instant.parse("2026-07-05T12:00:00Z");
 
 	private InMemoryOfferLog log;
-	private BuyLimitTracker buyLimits;
 	private OfferStateRecorder recorder;
 
 	@Before
 	public void setUp() {
 		log = new InMemoryOfferLog();
-		buyLimits = mock(BuyLimitTracker.class);
-		recorder = new OfferStateRecorder(log, buyLimits);
+		recorder = new OfferStateRecorder(log);
 		recorder.setInstallId("install-1");
 	}
 
@@ -242,50 +237,6 @@ public class OfferStateRecorderTest {
 	}
 
 	@Test
-	public void aRiseOnTheSameBuyFeedsTheBuyLimitTimer() {
-		recorder.onLoggedIn(ACCOUNT);
-		recorder.record(buying(0, 0));
-		recorder.record(state(0, GrandExchangeOfferState.BUYING, TBOW, 1000, 10, 4, 4000, T0.plusSeconds(30)));
-		recorder.record(state(0, GrandExchangeOfferState.BOUGHT, TBOW, 1000, 10, 10, 10_000, T0.plusSeconds(60)));
-
-		verify(buyLimits).recordBuy(TBOW, 4, T0.plusSeconds(30));
-		verify(buyLimits).recordBuy(TBOW, 6, T0.plusSeconds(60));
-		verifyNoMoreInteractions(buyLimits);
-	}
-
-	@Test
-	public void theBuyLimitTimerIgnoresSellsAndFirstSightings() {
-		recorder.onLoggedIn(ACCOUNT);
-		recorder.record(buying(0, 5));
-		recorder.record(state(1, GrandExchangeOfferState.SELLING, TBOW, 1000, 10, 0, 0, T0));
-		recorder.record(state(1, GrandExchangeOfferState.SELLING, TBOW, 1000, 10, 4, 4000, T0));
-
-		verify(buyLimits, never()).recordBuy(anyInt(), anyInt(), any(Instant.class));
-	}
-
-	@Test
-	public void aNewBuyInAKnownSlotCountsEverythingItFilled() {
-		recorder.onLoggedIn(ACCOUNT);
-		recorder.record(state(2, GrandExchangeOfferState.BOUGHT, TBOW, 1000, 10, 10, 10_000, T0));
-		recorder.record(state(2, GrandExchangeOfferState.EMPTY, 0, 0, 0, 0, 0, T0));
-		recorder.record(state(2, GrandExchangeOfferState.BOUGHT, 561, 1000, 10, 7, 7000, T0));
-
-		verify(buyLimits).recordBuy(561, 7, T0);
-		verifyNoMoreInteractions(buyLimits);
-	}
-
-	@Test
-	public void theBuyLimitTimerKeepsCountingAcrossAHop() {
-		recorder.onLoggedIn(ACCOUNT);
-		recorder.record(buying(0, 2));
-		recorder.reset();
-		recorder.record(buying(0, 6));
-		recorder.onLoggedIn(ACCOUNT);
-
-		verify(buyLimits).recordBuy(TBOW, 4, T0);
-	}
-
-	@Test
 	public void theClockNeverRunsBackwardsWithinARun() {
 		recorder.onLoggedIn(ACCOUNT);
 		recorder.record(state(0, GrandExchangeOfferState.BUYING, TBOW, 1000, 10, 1, 1000, T0.plusSeconds(60)));
@@ -300,7 +251,7 @@ public class OfferStateRecorderTest {
 	public void everyRunNumbersItsLinesUnderItsOwnId() {
 		recorder.onLoggedIn(ACCOUNT);
 		recorder.record(buying(0, 1));
-		OfferStateRecorder next = new OfferStateRecorder(log, buyLimits);
+		OfferStateRecorder next = new OfferStateRecorder(log);
 		next.setInstallId("install-1");
 		next.onLoggedIn(ACCOUNT);
 		next.record(buying(0, 1));
@@ -314,7 +265,7 @@ public class OfferStateRecorderTest {
 	public void aStateThatFailedToSaveIsRecordedAgain() {
 		OfferLog flaky = mock(OfferLog.class);
 		when(flaky.append(any(), any())).thenReturn(false, true);
-		OfferStateRecorder withFlakyLog = new OfferStateRecorder(flaky, buyLimits);
+		OfferStateRecorder withFlakyLog = new OfferStateRecorder(flaky);
 		withFlakyLog.onLoggedIn(ACCOUNT);
 		withFlakyLog.record(buying(0, 3));
 		withFlakyLog.record(buying(0, 3));
@@ -323,20 +274,11 @@ public class OfferStateRecorderTest {
 	}
 
 	@Test
-	public void heldStatesFeedTheBuyLimitTimerOnRelease() {
-		recorder.record(buying(0, 1));
-		recorder.record(state(0, GrandExchangeOfferState.BUYING, TBOW, 1000, 10, 3, 3000, T0.plusSeconds(9)));
-		recorder.onLoggedIn(ACCOUNT);
-
-		verify(buyLimits).recordBuy(TBOW, 2, T0.plusSeconds(9));
-	}
-
-	@Test
 	public void nothingIsRememberedAcrossRecorders() {
 		recorder.onLoggedIn(ACCOUNT);
 		recorder.record(buying(0, 3));
 
-		OfferStateRecorder fresh = new OfferStateRecorder(log, buyLimits);
+		OfferStateRecorder fresh = new OfferStateRecorder(log);
 		fresh.onLoggedIn(ACCOUNT);
 		fresh.record(buying(0, 3));
 

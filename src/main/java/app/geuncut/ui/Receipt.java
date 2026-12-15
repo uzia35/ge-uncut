@@ -8,13 +8,13 @@ import java.util.List;
 import app.geuncut.dto.HistoryBreakdown;
 import app.geuncut.dto.Position;
 
-/** The lines of a flipped History card: what sold, what was bought, the GE tax and what was made. */
+/** The lines of a flipped History card: what sold, what was bought, the GE tax, any bond fee and what was made. */
 final class Receipt {
 	private static final NumberFormat GP = NumberFormat.getIntegerInstance();
 	private static final String MINUS = "−";
 
 	enum Kind {
-		/** A total: Sold, Bought, GE tax. */
+		/** A total: Sold, Bought, GE tax, Bond conversion. */
 		HEAD,
 		/** A grey line under a total. */
 		SUB,
@@ -49,6 +49,10 @@ final class Receipt {
 		boolean hasGroups = breakdown != null && (!usable(breakdown.getSales()).isEmpty()
 				|| !usableBuys(breakdown.getBuys()).isEmpty());
 		List<Line> lines = hasGroups ? full(breakdown) : compact(position);
+		Long conversion = position.getConversionFeeTotal();
+		if (conversion != null && conversion > 0) {
+			lines.add(new Line(Kind.HEAD, "Bond conversion", negative(conversion), null, false));
+		}
 		Long made = position.getRealizedProfit();
 		lines.add(new Line(Kind.MADE, "Made", made == null ? "—" : signed(made), made, false));
 		return lines;

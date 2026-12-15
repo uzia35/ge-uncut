@@ -35,6 +35,14 @@ public class Position {
 	@SerializedName("tax_paid")
 	private final Long taxPaid;
 
+	/** Coins paid to make this flip's bonds tradeable again; null on anything else. */
+	@SerializedName("conversion_fee_total")
+	private final Long conversionFeeTotal;
+
+	/** What the player said each bond cost to convert; null means the estimate applies. */
+	@SerializedName("bond_fee_paid_each")
+	private final Long bondFeePaidEach;
+
 	@SerializedName("exit_price")
 	private final Long exitPrice;
 

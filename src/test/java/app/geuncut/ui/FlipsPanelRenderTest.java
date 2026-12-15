@@ -383,10 +383,17 @@ public class FlipsPanelRenderTest {
 	}
 
 	@Test
+	public void aRefusedRestoreIsSaidOnTheHistoryTab() {
+		FlipsPanel panel = newPanel();
+		panel.markFailed("history", "Couldn't restore");
+		assertEquals(Theme.DOWN, findLabel(panel, "Couldn't restore").getForeground());
+	}
+
+	@Test
 	public void rowLabelsUseTheNormalInkColour() {
 		FlipsPanel panel = newPanel();
 		panel.showFlips(new Gson().fromJson(FLIPS_JSON, FlipsResponse.class).getFlips(), true);
-		for (String label : new String[] { "Sell at", "After tax, each", "ROI / day" }) {
+		for (String label : new String[] { "Sell at", "After tax, each", "ROI if filled" }) {
 			assertEquals(label, Theme.INK, findLabel(panel, label).getForeground());
 		}
 		assertTrue("the grey sub-lines stay grey",
@@ -725,8 +732,8 @@ public class FlipsPanelRenderTest {
 		assertNotNull(findLabel(panel, "After tax, each"));
 		assertNotNull(findLabel(panel, "+327"));
 		assertNotNull(findLabel(panel, "+9.3M"));
-		assertNotNull(findLabel(panel, "ROI / day"));
-		assertNotNull(findLabel(panel, "3.1%"));
+		assertNotNull(findLabel(panel, "ROI if filled"));
+		assertNotNull(findLabel(panel, "9.3%"));
 		assertNotNull(findLabel(panel, "Item details"));
 		for (String gone : new String[] { "Time to buy", "Time to sell", "Sell by", "Hold up to",
 				"Item details ↗", "Profit" }) {

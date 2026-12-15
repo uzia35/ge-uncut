@@ -11,7 +11,6 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.mock;
 
 public class ItemSinkTrackerTest {
 	private static final long ACCOUNT = 4242L;
@@ -29,7 +28,7 @@ public class ItemSinkTrackerTest {
 	@Before
 	public void setUp() {
 		log = new InMemoryOfferLog();
-		OfferStateRecorder recorder = new OfferStateRecorder(log, mock(BuyLimitTracker.class));
+		OfferStateRecorder recorder = new OfferStateRecorder(log);
 		recorder.setInstallId("install-1");
 		recorder.onLoggedIn(ACCOUNT);
 		tracker = new ItemSinkTracker(recorder);
