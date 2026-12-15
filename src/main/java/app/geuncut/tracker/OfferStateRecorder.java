@@ -19,7 +19,6 @@ import net.runelite.api.GrandExchangeOfferState;
 @Singleton
 public class OfferStateRecorder {
 	private final OfferLog offerLog;
-	private final BuyLimitTracker buyLimits;
 	private final Map<String, Map<Integer, OfferState>> lastBySlot = new HashMap<>();
 	private final List<OfferState> held = new ArrayList<>();
 	private String account;
@@ -28,9 +27,8 @@ public class OfferStateRecorder {
 	private Instant lastObserved;
 
 	@Inject
-	public OfferStateRecorder(OfferLog offerLog, BuyLimitTracker buyLimits) {
+	public OfferStateRecorder(OfferLog offerLog) {
 		this.offerLog = offerLog;
-		this.buyLimits = buyLimits;
 	}
 
 	public static OfferState stateOf(int slot, GrandExchangeOffer offer, Instant observedAt) {
@@ -150,7 +148,6 @@ public class OfferStateRecorder {
 			return;
 		}
 		slots.put(state.getSlot(), stamped);
-		trackBuyLimit(last, stamped);
 		log.debug("event=offer_state_recorded slot={} state={} item={} filled={} total={}",
 				state.getSlot(), state.getState(), state.getItemId(), state.getQuantityFilled(),
 				state.getQuantityTotal());
@@ -162,18 +159,6 @@ public class OfferStateRecorder {
 		}
 		lastObserved = observed;
 		return observed;
-	}
-
-	private void trackBuyLimit(OfferState last, OfferState state) {
-		if (last == null || !"buy".equals(state.getSide())) {
-			return;
-		}
-		int rise = sameOffer(last, state) && state.getQuantityFilled() >= last.getQuantityFilled()
-				? state.getQuantityFilled() - last.getQuantityFilled()
-				: state.getQuantityFilled();
-		if (rise > 0) {
-			buyLimits.recordBuy(state.getItemId(), rise, Instant.parse(state.getObservedAt()));
-		}
 	}
 
 	private static boolean sameOffer(OfferState a, OfferState b) {

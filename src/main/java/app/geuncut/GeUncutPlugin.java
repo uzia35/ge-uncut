@@ -37,11 +37,9 @@ import app.geuncut.service.LinkService;
 import app.geuncut.service.OfferStateSyncService;
 import app.geuncut.service.OfferSyncService;
 import app.geuncut.service.PositionsService;
-import app.geuncut.tracker.BuyLimitTracker;
 import app.geuncut.tracker.OfferLog;
 import app.geuncut.tracker.OfferStateRecorder;
 import app.geuncut.tracker.impl.FileOfferLog;
-import app.geuncut.tracker.impl.BuyLimitTrackerImpl;
 import app.geuncut.ui.FlipsPanel;
 import app.geuncut.ui.ItemIconLoader;
 import app.geuncut.ui.OfferPriceOverlay;
@@ -102,7 +100,6 @@ public class GeUncutPlugin extends Plugin {
 		binder.bind(LinkService.class).to(LinkServiceImpl.class);
 		binder.bind(OfferStateSyncService.class).to(OfferStateSyncServiceImpl.class);
 		binder.bind(OfferSyncService.class).to(OfferSyncServiceImpl.class);
-		binder.bind(BuyLimitTracker.class).to(BuyLimitTrackerImpl.class);
 	}
 
 	@Provides
@@ -161,9 +158,6 @@ public class GeUncutPlugin extends Plugin {
 
 	@Inject
 	private OfferStateRecorder offerRecorder;
-
-	@Inject
-	private BuyLimitTracker buyLimits;
 
 	@Inject
 	private ItemSinkTracker itemSink;
@@ -366,7 +360,6 @@ public class GeUncutPlugin extends Plugin {
 		clientThread.invoke(() -> {
 			offerRecorder.reset();
 			itemSink.reset();
-			buyLimits.reset();
 		});
 	}
 
@@ -918,8 +911,14 @@ public class GeUncutPlugin extends Plugin {
 					refreshPositions();
 					refreshHistory();
 				}),
-				failure -> log.debug("event=archive_position_failed id={} kind={} status={}",
-						positionId, failure.getKind(), failure.getStatusCode()));
+				failure -> {
+					log.debug("event=archive_position_failed id={} kind={} status={}",
+							positionId, failure.getKind(), failure.getStatusCode());
+					SwingUtilities.invokeLater(() -> {
+						panel.markFailed("flips", "Couldn't move it to History");
+						panel.markFailed("history", "Couldn't take it out");
+					});
+				});
 	}
 
 	private void trackPair(long sellEventId) {
@@ -928,8 +927,11 @@ public class GeUncutPlugin extends Plugin {
 					refreshPositions();
 					refreshHistory();
 				}),
-				failure -> log.debug("event=track_pair_failed id={} kind={} status={}",
-						sellEventId, failure.getKind(), failure.getStatusCode()));
+				failure -> {
+					log.debug("event=track_pair_failed id={} kind={} status={}",
+							sellEventId, failure.getKind(), failure.getStatusCode());
+					SwingUtilities.invokeLater(() -> panel.markFailed("history", "Couldn't restore"));
+				});
 	}
 
 	private void restoreFlip(long positionId) {
@@ -938,8 +940,11 @@ public class GeUncutPlugin extends Plugin {
 					refreshPositions();
 					refreshHistory();
 				}),
-				failure -> log.debug("event=restore_position_failed id={} kind={} status={}",
-						positionId, failure.getKind(), failure.getStatusCode()));
+				failure -> {
+					log.debug("event=restore_position_failed id={} kind={} status={}",
+							positionId, failure.getKind(), failure.getStatusCode());
+					SwingUtilities.invokeLater(() -> panel.markFailed("history", "Couldn't restore"));
+				});
 	}
 
 	private void refreshHistory() {

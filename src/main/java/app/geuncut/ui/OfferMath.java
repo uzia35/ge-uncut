@@ -9,6 +9,7 @@ import app.geuncut.dto.Position;
 final class OfferMath {
 	private static final long TAX_FREE_BELOW = 50;
 	private static final long TAX_CAP = 5_000_000;
+	private static final int BOND_ITEM_ID = 13190;
 
 	/**
 	 * Items the Grand Exchange never taxes, by exact GE item name. Copied 2026-12-08 from the server's
@@ -89,14 +90,28 @@ final class OfferMath {
 	}
 
 	/**
-	 * Profit made so far on a sell offer, after tax, from this offer's own fills against the position's buy
-	 * price. Null when there is no position or nothing has sold yet.
+	 * The coins to make one bond tradeable again: what the player said they paid, else the server's estimate
+	 * (bond.py), 10% of the midpoint of the buy and sell prices, rounded half up. 0 for every other item.
+	 */
+	static long bondFee(Position position, long sellPrice) {
+		if (position.getItemId() != BOND_ITEM_ID) {
+			return 0;
+		}
+		return position.getBondFeePaidEach() != null ? position.getBondFeePaidEach()
+				: (position.getBuyPrice() + sellPrice + 10) / 20;
+	}
+
+	/**
+	 * Profit made so far on a sell offer, after tax and any bond fee, from this offer's own fills against the
+	 * position's buy price. Items sold beyond the ones this flip bought are not its profit. Null when there is
+	 * no position or nothing has sold yet.
 	 */
 	static Long madeSoFar(GeOffer sell, Position position, String itemName) {
 		Long each = pricePerItem(sell);
 		if (position == null || each == null) {
 			return null;
 		}
-		return (each - geTax(each, itemName) - position.getBuyPrice()) * sell.getQuantityFilled();
+		long sold = Math.min(sell.getQuantityFilled(), position.getQuantity());
+		return (each - geTax(each, itemName) - bondFee(position, each) - position.getBuyPrice()) * sold;
 	}
 }

@@ -43,6 +43,17 @@ public class ReceiptTest {
 	}
 
 	@Test
+	public void aBondShowsItsConversionCostSoTheLinesAddUp() {
+		List<String> lines = texts("{\"id\":1,\"item_id\":13190,\"quantity\":1,\"buy_price\":10000000,\"realized_profit\":900000,"
+				+ "\"conversion_fee_total\":1100000,\"tax_paid\":0,"
+				+ "\"breakdown\":{\"sales\":[{\"quantity\":1,\"price\":12000000,\"tax_each\":0}],"
+				+ "\"buys\":[{\"quantity\":1,\"price\":10000000}],\"tax_free_reason\":\"exempt\"}}");
+		assertEquals("HEAD|Bond conversion|−1,100,000", lines.get(lines.size() - 2));
+		assertEquals("MADE|Made|+900,000", lines.get(lines.size() - 1));
+		assertTrue("nothing about bonds on other items", texts(LONGBOW).stream().noneMatch(line -> line.contains("Bond")));
+	}
+
+	@Test
 	public void theTaxHeadingCarriesTheHelpTip() {
 		boolean found = false;
 		for (Receipt.Line line : Receipt.of(new Gson().fromJson(LONGBOW, Position.class))) {

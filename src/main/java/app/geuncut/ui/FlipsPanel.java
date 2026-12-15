@@ -403,9 +403,14 @@ public class FlipsPanel extends PluginPanel {
 	}
 
 	public void markRefreshFailed(String tab) {
+		markFailed(tab, "Couldn't update");
+	}
+
+	/** Says on the tab that something the player asked for did not happen. */
+	public void markFailed(String tab, String message) {
 		JLabel status = refreshStatus(tab);
 		status.setForeground(Theme.DOWN);
-		status.setText("Couldn't update");
+		status.setText(message);
 	}
 
 	public void clearRefreshStatus(String tab) {
@@ -1518,7 +1523,7 @@ public class FlipsPanel extends PluginPanel {
 		card.add(Box.createVerticalStrut(4));
 		addLeft(card, divider());
 		card.add(Box.createVerticalStrut(4));
-		addLeft(card, detailRow("ROI / day", trimNum(flip.getRoiPerDay()) + "%", Theme.INK));
+		addLeft(card, detailRow("ROI if filled", trimNum(flip.getRoi()) + "%", Theme.INK));
 		DemandTrend trend = flip.getDemandTrend();
 		String symbol = demandText(trend);
 		if (symbol != null) {
@@ -1735,6 +1740,9 @@ public class FlipsPanel extends PluginPanel {
 			if (flipped && position.getTaxPaid() != null) {
 				addLeft(card, detailRow("Tax paid", shortGp(position.getTaxPaid()), Theme.INK));
 			}
+			if (position.getConversionFeeTotal() != null && position.getConversionFeeTotal() > 0) {
+				addLeft(card, detailRow("Bond conversion", shortGp(position.getConversionFeeTotal()), Theme.INK));
+			}
 		}
 
 		clickable(card, position.getItemId());
@@ -1887,6 +1895,9 @@ public class FlipsPanel extends PluginPanel {
 		addTradeRows(card, "Sold", 1L, check.getSellPrice());
 		if (check.getTax() != null) {
 			addLeft(card, detailRow("Tax paid", shortGp(check.getTax()), Theme.INK));
+		}
+		if (check.getConversionFee() != null && check.getConversionFee() > 0) {
+			addLeft(card, detailRow("Bond conversion", shortGp(check.getConversionFee()), Theme.INK));
 		}
 		clickable(card, check.getItemId());
 		card.add(cardActions("Restore", () -> onTrackPair.accept(check.getSellEventId()),

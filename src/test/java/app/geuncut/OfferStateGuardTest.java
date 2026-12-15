@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.List;
 
 import app.geuncut.dto.OfferState;
-import app.geuncut.tracker.BuyLimitTracker;
 import app.geuncut.tracker.OfferStateRecorder;
 import app.geuncut.tracker.impl.InMemoryOfferLog;
 import net.runelite.api.GameState;
@@ -51,7 +50,7 @@ public class OfferStateGuardTest {
 	@Test
 	public void aLoginAndHopSequenceRecordsOnlyTheGamesRealStates() {
 		InMemoryOfferLog log = new InMemoryOfferLog();
-		OfferStateRecorder recorder = new OfferStateRecorder(log, mock(BuyLimitTracker.class));
+		OfferStateRecorder recorder = new OfferStateRecorder(log);
 
 		recorder.reset();
 		deliver(recorder, GameState.LOGGING_IN, 0, offer(GrandExchangeOfferState.EMPTY, 0));
