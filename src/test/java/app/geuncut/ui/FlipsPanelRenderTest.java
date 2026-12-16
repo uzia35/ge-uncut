@@ -1003,14 +1003,66 @@ public class FlipsPanelRenderTest {
 		click(findLabel(panel, "Settings"));
 		assertTrue(!body.isVisible());
 
-		panel.applyCapital(true, 100_000_000L);
+		panel.applyCapital(true, 100_000_000L, null);
 		assertNotNull(findLabel(panel, "High Volume · 100M"));
+	}
+
+	@Test
+	public void capitalStopsAtTheMostTheScanPutsInOneFlip() throws ReflectiveOperationException {
+		FlipsPanel panel = newPanel();
+		panel.applyCapital(true, 100_000_000L, 10_000_000L);
+		assertEquals(java.util.List.of("My capital (10M gp)", "1M gp", "10M gp"), capitalChoices(panel));
+		assertNotNull(findLabel(panel, "High Volume · 10M"));
+		assertNull("the saved capital is still what is asked for", panel.selectedCapital());
+
+		panel.applyCapital(true, 5_000_000L, 2_000_000L);
+		assertEquals(java.util.List.of("My capital (2M gp)", "1M gp", "2M gp"), capitalChoices(panel));
+
+		panel.applyCapital(false, null, null);
+		assertEquals(java.util.List.of("1M gp", "10M gp", "50M gp", "100M gp"), capitalChoices(panel));
+		assertEquals(Long.valueOf(1_000_000L), panel.selectedCapital());
+	}
+
+	private static FlatSelect capitalPicker(FlipsPanel panel) throws ReflectiveOperationException {
+		java.lang.reflect.Field field = FlipsPanel.class.getDeclaredField("capitalPicker");
+		field.setAccessible(true);
+		return (FlatSelect) field.get(panel);
+	}
+
+	private static java.util.List<String> capitalChoices(FlipsPanel panel) throws ReflectiveOperationException {
+		return java.util.List.of(capitalPicker(panel).getLabelsForTest());
+	}
+
+	private static void pickCapital(FlipsPanel panel, int index) throws ReflectiveOperationException {
+		java.lang.reflect.Method select = FlatSelect.class.getDeclaredMethod("select", int.class);
+		select.setAccessible(true);
+		select.invoke(capitalPicker(panel), index);
+	}
+
+	@Test
+	public void aPickedCapitalSurvivesAScanWithALowerLimit() throws ReflectiveOperationException {
+		FlipsPanel panel = newPanel();
+		panel.applyCapital(false, null, null);
+		pickCapital(panel, 3);
+		panel.applyCapital(false, null, 10_000_000L);
+		assertNotNull(findLabel(panel, "High Volume · 10M"));
+		panel.applyCapital(false, null, null);
+		assertNotNull(findLabel(panel, "High Volume · 100M"));
+		assertEquals(Long.valueOf(100_000_000L), panel.selectedCapital());
+	}
+
+	@Test
+	public void aSavedProfitBarThatIsNoLongerAPresetIsKept() {
+		FlipsPanel panel = newPanel();
+		panel.applySavedScanBars(5_000_000L, -1);
+		panel.applyScanBars(true, 250_000L, 1.0, 250_000L, 1.0);
+		assertEquals(Long.valueOf(5_000_000L), panel.selectedMinProfit());
 	}
 
 	@Test
 	public void capitalReadsShortInTheFoldedRow() {
 		assertEquals("100M", FlipsPanel.capitalShort("100M gp"));
-		assertEquals("100M", FlipsPanel.capitalShort("My capital (100.0M gp)"));
+		assertEquals("100M", FlipsPanel.capitalShort("My capital (100M gp)"));
 		assertEquals("750k", FlipsPanel.capitalShort("My capital (750k gp)"));
 	}
 

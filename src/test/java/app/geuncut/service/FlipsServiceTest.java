@@ -54,6 +54,7 @@ public class FlipsServiceTest {
 		api.flipsResponse = FlipsResponse.builder()
 				.myMinProfit(250_000L).myMinRoi(1.5)
 				.minProfitFloor(1_000_000L).minRoiFloor(3.0)
+				.maxPositionCost(10_000_000L)
 				.build();
 
 		List<FlipsResponse> received = new ArrayList<>();
@@ -66,6 +67,7 @@ public class FlipsServiceTest {
 		assertEquals(Double.valueOf(1.5), response.getMyMinRoi());
 		assertEquals(Long.valueOf(1_000_000L), response.getMinProfitFloor());
 		assertEquals(Double.valueOf(3.0), response.getMinRoiFloor());
+		assertEquals(Long.valueOf(10_000_000L), response.getMaxPositionCost());
 		assertNull(response.getMyCapital());
 	}
 
