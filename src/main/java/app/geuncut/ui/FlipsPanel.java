@@ -136,11 +136,11 @@ public class FlipsPanel extends PluginPanel {
 	};
 	private final JLabel settingsSummary = text("", Theme.FAINT, Theme.SMALL);
 	private final FlatSelect scanPicker = new FlatSelect(
-			new String[] { "Standard", "Fast Fill", "High Volume" },
-			new String[] { "standard", "fast", "value" }, 2);
+			new String[] { "Standard", "Swing", "High Volume" },
+			new String[] { "standard", "swing", "value" }, 2);
 	private final FlatSelect riskPicker = new FlatSelect(new String[] { "Conservative", "Balanced", "Aggressive" }, 1);
-	// Standard has one fixed entry rule, so its risk row is hidden rather than left as a knob that does nothing.
-	// The risk is still sent: the server applies that fixed rule to signed-out players only when one is.
+	// Only High Volume uses the risk level, so its row is hidden elsewhere rather than left as a knob that does nothing.
+	// The risk is still sent: on Standard the server applies its fixed rule to signed-out players only when one is.
 	private JPanel riskRow;
 	private Component riskGap;
 	private static final List<Long> CAPITAL_PRESETS = List.of(1_000_000L, 10_000_000L, 50_000_000L, 100_000_000L);
@@ -617,12 +617,13 @@ public class FlipsPanel extends PluginPanel {
 	}
 
 	/**
-	 * Offers the same amounts as the website. Each flip is sized on its own, so on a scan that puts at most
-	 * {@code perFlipLimit} in one flip, any capital above it gives the same list: the limit is the last choice.
+	 * Offers the same amounts as the website. A scan splits the capital over {@code flipsAtOnce} flips and puts at
+	 * most {@code perFlipLimit} in each, so any capital above the two multiplied gives the same list: that is the
+	 * last choice.
 	 */
-	public void applyCapital(boolean linked, Long myCapital, Long perFlipLimit) {
+	public void applyCapital(boolean linked, Long myCapital, Long perFlipLimit, int flipsAtOnce) {
 		boolean mine = linked && myCapital != null && myCapital > 0;
-		long limit = perFlipLimit != null && perFlipLimit > 0 ? perFlipLimit : Long.MAX_VALUE;
+		long limit = perFlipLimit != null && perFlipLimit > 0 ? perFlipLimit * flipsAtOnce : Long.MAX_VALUE;
 		Long previous = capital;
 		if (!capitalTouched) {
 			capital = mine ? null : CAPITAL_PRESETS.get(0);
@@ -644,7 +645,10 @@ public class FlipsPanel extends PluginPanel {
 		}
 		capitalPicker.setOptions(labels, values, capital == null ? "" : Long.toString(Math.min(capital, limit)));
 		syncSettingsSummary();
-		capitalPicker.setToolTipText(limit < Long.MAX_VALUE
+		capitalPicker.setToolTipText(flipsAtOnce > 1
+				? scanPicker.selectedLabel() + " splits your gold over " + flipsAtOnce + " flips. More than "
+						+ capitalLabel(limit) + " gives the same list."
+				: limit < Long.MAX_VALUE
 				? scanPicker.selectedLabel() + " puts up to " + capitalLabel(limit)
 						+ " in each flip. With more gold, run several flips at once."
 				: mine ? "My capital is the amount saved in your website settings - edit it on the Flip Finder page"
@@ -1255,8 +1259,8 @@ public class FlipsPanel extends PluginPanel {
 		pickers.setOpaque(false);
 		pickers.setAlignmentX(Component.LEFT_ALIGNMENT);
 		pickers.add(withHelp(scanPicker,
-				"Which scan to run. Standard holds out for more profit per flip, Fast Fill keeps "
-						+ "your gold moving, High Volume stacks small margins on items that trade nonstop."));
+				"Which scan to run. Standard holds out for more profit per flip, Swing buys "
+						+ "the dips on items that keep moving up and down, High Volume stacks small margins on items that trade nonstop."));
 		pickers.add(Box.createVerticalStrut(7));
 		riskRow = withHelp(riskPicker,
 				"Conviction against coverage. Conservative shows fewer, stronger setups; "
@@ -1267,7 +1271,7 @@ public class FlipsPanel extends PluginPanel {
 		syncRiskVisible();
 		pickers.add(withHelp(capitalPicker,
 				"The gold each suggestion is sized to. Quantity, capital in and profit all scale "
-						+ "with it, capped by the item's buy limit."));
+						+ "with it, capped by the item's buy limit. Swing splits it over several flips."));
 		pickers.add(Box.createVerticalStrut(7));
 		pickers.add(withHelp(minProfitPicker,
 				"The smallest total profit a flip has to make, after tax, to be listed. "
@@ -1290,7 +1294,7 @@ public class FlipsPanel extends PluginPanel {
 	}
 
 	private boolean riskApplies() {
-		return !"standard".equals(selectedScan());
+		return "value".equals(selectedScan());
 	}
 
 	private void syncRiskVisible() {

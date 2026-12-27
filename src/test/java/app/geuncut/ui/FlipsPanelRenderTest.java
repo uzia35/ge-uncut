@@ -235,7 +235,7 @@ public class FlipsPanelRenderTest {
 	}
 
 	@Test
-	public void standardHidesTheRiskPicker() throws Exception {
+	public void onlyHighVolumeShowsTheRiskPicker() throws Exception {
 		Runnable noop = () -> {
 		};
 		IntConsumer noopItem = item -> {
@@ -259,8 +259,12 @@ public class FlipsPanelRenderTest {
 		assertEquals(panel.selectedRisk(), panel.scanRequest().getRisk());
 
 		select.invoke(scanPicker, 1);
+		assertEquals("swing", panel.selectedScan());
+		assertTrue(!riskRow.isVisible());
+
+		select.invoke(scanPicker, 2);
+		assertEquals("value", panel.selectedScan());
 		assertTrue(riskRow.isVisible());
-		assertEquals(panel.selectedRisk(), panel.scanRequest().getRisk());
 	}
 
 	@Test
@@ -1003,24 +1007,33 @@ public class FlipsPanelRenderTest {
 		click(findLabel(panel, "Settings"));
 		assertTrue(!body.isVisible());
 
-		panel.applyCapital(true, 100_000_000L, null);
+		panel.applyCapital(true, 100_000_000L, null, 1);
 		assertNotNull(findLabel(panel, "High Volume · 100M"));
 	}
 
 	@Test
 	public void capitalStopsAtTheMostTheScanPutsInOneFlip() throws ReflectiveOperationException {
 		FlipsPanel panel = newPanel();
-		panel.applyCapital(true, 100_000_000L, 10_000_000L);
+		panel.applyCapital(true, 100_000_000L, 10_000_000L, 1);
 		assertEquals(java.util.List.of("My capital (10M gp)", "1M gp", "10M gp"), capitalChoices(panel));
 		assertNotNull(findLabel(panel, "High Volume · 10M"));
 		assertNull("the saved capital is still what is asked for", panel.selectedCapital());
 
-		panel.applyCapital(true, 5_000_000L, 2_000_000L);
+		panel.applyCapital(true, 5_000_000L, 2_000_000L, 1);
 		assertEquals(java.util.List.of("My capital (2M gp)", "1M gp", "2M gp"), capitalChoices(panel));
 
-		panel.applyCapital(false, null, null);
+		panel.applyCapital(false, null, null, 1);
 		assertEquals(java.util.List.of("1M gp", "10M gp", "50M gp", "100M gp"), capitalChoices(panel));
 		assertEquals(Long.valueOf(1_000_000L), panel.selectedCapital());
+	}
+
+	@Test
+	public void capitalStopsAtAllTheFlipsAScanSplitsItOver() throws ReflectiveOperationException {
+		FlipsPanel panel = newPanel();
+		panel.applyCapital(true, 100_000_000L, 6_250_000L, 8);
+		assertEquals(java.util.List.of("My capital (50M gp)", "1M gp", "10M gp", "50M gp"), capitalChoices(panel));
+		assertEquals("High Volume splits your gold over 8 flips. More than 50M gp gives the same list.",
+				capitalPicker(panel).getToolTipText());
 	}
 
 	private static FlatSelect capitalPicker(FlipsPanel panel) throws ReflectiveOperationException {
@@ -1042,11 +1055,11 @@ public class FlipsPanelRenderTest {
 	@Test
 	public void aPickedCapitalSurvivesAScanWithALowerLimit() throws ReflectiveOperationException {
 		FlipsPanel panel = newPanel();
-		panel.applyCapital(false, null, null);
+		panel.applyCapital(false, null, null, 1);
 		pickCapital(panel, 3);
-		panel.applyCapital(false, null, 10_000_000L);
+		panel.applyCapital(false, null, 10_000_000L, 1);
 		assertNotNull(findLabel(panel, "High Volume · 10M"));
-		panel.applyCapital(false, null, null);
+		panel.applyCapital(false, null, null, 1);
 		assertNotNull(findLabel(panel, "High Volume · 100M"));
 		assertEquals(Long.valueOf(100_000_000L), panel.selectedCapital());
 	}

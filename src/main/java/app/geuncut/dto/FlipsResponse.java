@@ -29,4 +29,8 @@ public class FlipsResponse {
 	/** The most gold this scan puts in one flip; null when it has no limit. */
 	@SerializedName("max_position_cost")
 	private final Long maxPositionCost;
+
+	/** How many flips this scan splits the capital over; 1 when each flip is sized to all of it. */
+	@SerializedName("flips_at_once")
+	private final int flipsAtOnce;
 }

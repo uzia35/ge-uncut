@@ -839,7 +839,8 @@ public class GeUncutPlugin extends Plugin {
 					if (target != panel) {
 						return;
 					}
-					target.applyCapital(linked, response.getMyCapital(), response.getMaxPositionCost());
+					target.applyCapital(linked, response.getMyCapital(), response.getMaxPositionCost(),
+							response.getFlipsAtOnce());
 					target.applyScanBars(linked, response.getMyMinProfit(), response.getMyMinRoi(),
 							response.getMinProfitFloor(), response.getMinRoiFloor());
 					target.showFlips(response.getFlips(), linked);

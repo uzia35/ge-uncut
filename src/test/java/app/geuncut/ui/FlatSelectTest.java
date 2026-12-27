@@ -8,9 +8,9 @@ public class FlatSelectTest {
 	@Test
 	public void selectedValueReturnsTheApiValueNotTheLabel() {
 		FlatSelect select = new FlatSelect(
-				new String[] { "Standard", "Fast Fill", "High Volume" },
-				new String[] { "standard", "fast", "value" }, 1);
-		assertEquals("fast", select.selectedValue());
+				new String[] { "Standard", "Swing", "High Volume" },
+				new String[] { "standard", "swing", "value" }, 1);
+		assertEquals("swing", select.selectedValue());
 	}
 
 	@Test
