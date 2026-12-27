@@ -1279,7 +1279,8 @@ public class FlipsPanel extends PluginPanel {
 		syncRiskVisible();
 		pickers.add(withHelp(capitalPicker,
 				"The gold each suggestion is sized to, capped by the item's buy limit. Swing plans 8 flips "
-						+ "at once, each at the largest size we test that fits: 250k, 1.25M or 6.25M."));
+						+ "at once, each at the largest size we test that fits: 250k, 1.25M or 6.25M. "
+						+ "Under 2M, each gets an eighth of your gold."));
 		pickers.add(Box.createVerticalStrut(7));
 		pickers.add(withHelp(minProfitPicker,
 				"The smallest total profit a flip has to make, after tax, to be listed. "

@@ -834,7 +834,7 @@ public class GeUncutPlugin extends Plugin {
 		SwingUtilities.invokeLater(() -> target.showStatus("Scanning..."));
 		refreshPositions();
 		refreshMovers();
-		// Every change to the settings asks again, so an answer to an earlier request is out of date: drop it.
+		// Every change to the settings asks again, so an answer to other settings is out of date: drop it.
 		ScanRequest asked = target.scanRequest();
 		flips.fetch(asked,
 				response -> {
