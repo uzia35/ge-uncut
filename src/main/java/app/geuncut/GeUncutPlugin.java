@@ -319,7 +319,9 @@ public class GeUncutPlugin extends Plugin {
 		panel.setOnOpenNews(this::openNews);
 		panel.applyOfferSettings(config.autoFillOffers(), config.offerAdjustPercent());
 		panel.setOnOfferSettingsChange(this::saveOfferSettings);
-		panel.applySavedScanBars(config.minProfit(), config.minRoi());
+		panel.applySavedScanBars("standard", config.minProfit(), config.minRoi());
+		panel.applySavedScanBars("swing", config.swingMinProfit(), config.swingMinRoi());
+		panel.applySavedScanBars("value", config.highVolumeMinProfit(), config.highVolumeMinRoi());
 		panel.setOnScanBarsChange(this::saveScanBars);
 		navButton = NavigationButton.builder()
 				.tooltip("GE Uncut")
@@ -809,8 +811,17 @@ public class GeUncutPlugin extends Plugin {
 	private void saveScanBars() {
 		Long profit = panel.selectedMinProfit();
 		Double roi = panel.selectedMinRoi();
-		configManager.setConfiguration(GeUncutConfig.GROUP, "minProfit", profit == null ? -1L : profit);
-		configManager.setConfiguration(GeUncutConfig.GROUP, "minRoi", roi == null ? -1.0 : roi);
+		String profitKey = "minProfit";
+		String roiKey = "minRoi";
+		if ("swing".equals(panel.selectedScan())) {
+			profitKey = "swingMinProfit";
+			roiKey = "swingMinRoi";
+		} else if ("value".equals(panel.selectedScan())) {
+			profitKey = "highVolumeMinProfit";
+			roiKey = "highVolumeMinRoi";
+		}
+		configManager.setConfiguration(GeUncutConfig.GROUP, profitKey, profit == null ? -1L : profit);
+		configManager.setConfiguration(GeUncutConfig.GROUP, roiKey, roi == null ? -1.0 : roi);
 	}
 
 	private boolean linked() {
@@ -845,7 +856,8 @@ public class GeUncutPlugin extends Plugin {
 					target.applyCapital(linked, response.getMyCapital(), response.getMaxPositionCost(),
 							response.getFlipsAtOnce());
 					target.applyScanBars(linked, response.getMyMinProfit(), response.getMyMinRoi(),
-							response.getMinProfitFloor(), response.getMinRoiFloor());
+							response.getMinProfitFloor(), response.getMinRoiFloor(),
+							response.getMinProfitLowest(), response.getMinRoiLowest());
 					target.showFlips(response.getFlips(), linked);
 					});
 				},

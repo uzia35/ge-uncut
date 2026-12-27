@@ -39,6 +39,8 @@ public class FlipsServiceImpl implements FlipsService {
 					.myMinRoi(response.getMyMinRoi())
 					.minProfitFloor(response.getMinProfitFloor())
 					.minRoiFloor(response.getMinRoiFloor())
+					.minProfitLowest(response.getMinProfitLowest())
+					.minRoiLowest(response.getMinRoiLowest())
 					.maxPositionCost(response.getMaxPositionCost())
 					.flipsAtOnce(response.getFlipsAtOnce())
 					.build();

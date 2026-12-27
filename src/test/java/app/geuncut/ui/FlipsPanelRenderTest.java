@@ -21,6 +21,7 @@ import app.geuncut.dto.ScanRequest;
 import com.google.gson.Gson;
 import org.junit.Test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -177,7 +178,7 @@ public class FlipsPanelRenderTest {
 
 		// Unlinked: presets only, and the Default entry picks up the real figure the
 		// server reports for whichever scan is running.
-		panel.applyScanBars(false, null, null, 1_000_000L, 3.0);
+		panel.applyScanBars(false, null, null, 1_000_000L, 3.0, 0, 0);
 		assertNotNull(findLabel(panel, "Default (1.0M gp)"));
 		assertNotNull(findLabel(panel, "Default (3%)"));
 		assertNull("an unlinked panel has no saved value to fall back on", panel.selectedMinProfit());
@@ -187,7 +188,7 @@ public class FlipsPanelRenderTest {
 		int[] saves = { 0 };
 		panel.setOnScanBarsChange(() -> saves[0]++);
 		pickScan(panel, 0);
-		panel.applyScanBars(true, 750_000L, 1.5, 1_000_000L, 3.0);
+		panel.applyScanBars(true, 750_000L, 1.5, 1_000_000L, 3.0, 0, 0);
 		assertNotNull(findLabel(panel, "My profit bar (750k gp)"));
 		assertNotNull(findLabel(panel, "My margin bar (1.5%)"));
 		assertEquals(Long.valueOf(750_000L), panel.selectedMinProfit());
@@ -202,10 +203,75 @@ public class FlipsPanelRenderTest {
 		for (int scan : new int[] { 0, 1, 0, 2 }) {
 			pickScan(panel, scan);
 			assertNull("the bar of the scan just left is not sent", panel.scanRequest().getMinProfit());
-			panel.applyScanBars(true, 250_000L, 1.0, 0L, 0.0);
+			panel.applyScanBars(true, 250_000L, 1.0, 0L, 0.0, 0, 0);
 			assertEquals(scan == 0 ? Long.valueOf(250_000L) : null, panel.selectedMinProfit());
 			assertEquals(scan == 0 ? Double.valueOf(1.0) : null, panel.selectedMinRoi());
 		}
+	}
+
+	private static FlatSelect picker(FlipsPanel panel, String name) throws ReflectiveOperationException {
+		java.lang.reflect.Field field = FlipsPanel.class.getDeclaredField(name);
+		field.setAccessible(true);
+		return (FlatSelect) field.get(panel);
+	}
+
+	private static void pickBar(FlipsPanel panel, String name, String label) throws ReflectiveOperationException {
+		FlatSelect picker = picker(panel, name);
+		java.lang.reflect.Method select = FlatSelect.class.getDeclaredMethod("select", int.class);
+		select.setAccessible(true);
+		select.invoke(picker, java.util.List.of(picker.getLabelsForTest()).indexOf(label));
+	}
+
+	@Test
+	public void eachScanKeepsTheBarsPickedForIt() throws ReflectiveOperationException {
+		FlipsPanel panel = newPanel();
+		pickScan(panel, 0);
+		panel.applyScanBars(true, 250_000L, 1.0, 250_000L, 1.0, 0, 0);
+		pickBar(panel, "minProfitPicker", "1M+");
+		pickBar(panel, "minRoiPicker", "5%+");
+
+		pickScan(panel, 1);
+		assertNull(panel.scanRequest().getMinProfit());
+		assertNull(panel.scanRequest().getMinRoi());
+		pickBar(panel, "minProfitPicker", "100k+");
+		panel.applyScanBars(true, 250_000L, 1.0, 100_000L, 0.0, 0, 0);
+		assertEquals(Long.valueOf(100_000L), panel.selectedMinProfit());
+		assertEquals("a picked bar is not named as the default", "Default profit bar",
+				picker(panel, "minProfitPicker").getLabelsForTest()[0]);
+
+		pickScan(panel, 2);
+		assertNull(panel.scanRequest().getMinProfit());
+
+		pickScan(panel, 0);
+		assertEquals(Long.valueOf(1_000_000L), panel.scanRequest().getMinProfit());
+		assertEquals(Double.valueOf(5), panel.scanRequest().getMinRoi());
+		pickScan(panel, 1);
+		assertEquals(Long.valueOf(100_000L), panel.scanRequest().getMinProfit());
+	}
+
+	@Test
+	public void savedBarsComeBackOnTheScanTheyWerePickedFor() throws ReflectiveOperationException {
+		FlipsPanel panel = newPanel();
+		panel.applySavedScanBars("standard", 5_000_000L, 2.5);
+		panel.applySavedScanBars("swing", -1, -1);
+		panel.applySavedScanBars("value", 100_000L, -1);
+		assertEquals(Long.valueOf(100_000L), panel.selectedMinProfit());
+		pickScan(panel, 1);
+		assertNull(panel.selectedMinProfit());
+		pickScan(panel, 0);
+		assertEquals(Long.valueOf(5_000_000L), panel.selectedMinProfit());
+		assertEquals("5M+", picker(panel, "minProfitPicker").selectedLabel());
+		assertEquals("2.5%+", picker(panel, "minRoiPicker").selectedLabel());
+	}
+
+	@Test
+	public void barsUnderTheLowestAScanAcceptsAreNotOffered() throws ReflectiveOperationException {
+		FlipsPanel panel = newPanel();
+		panel.applyScanBars(false, null, null, 20_000L, 1.2, 20_000, 1.2);
+		assertArrayEquals(new String[] { "Default (20k gp)", "100k+", "250k+", "1M+" },
+				picker(panel, "minProfitPicker").getLabelsForTest());
+		assertArrayEquals(new String[] { "Default (1.2%)", "3%+", "5%+" },
+				picker(panel, "minRoiPicker").getLabelsForTest());
 	}
 
 	private static void pickScan(FlipsPanel panel, int index) throws ReflectiveOperationException {
@@ -225,14 +291,14 @@ public class FlipsPanelRenderTest {
 		FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), noopItem, noopArchive, noopArchive, noopArchive);
 
 		// Restored from RuneLite config on startup, exactly as the plugin does it.
-		panel.applySavedScanBars(250_000L, 5.0);
+		panel.applySavedScanBars("value", 250_000L, 5.0);
 		assertEquals(Long.valueOf(250_000L), panel.selectedMinProfit());
 		assertEquals(Double.valueOf(5.0), panel.selectedMinRoi());
 
 		// The regression this guards: every scan response calls applyScanBars, and if a
 		// linked user's saved value overwrote the choice they just made in the panel, the
 		// picker would snap back a second after they touched it.
-		panel.applyScanBars(true, 5_000_000L, 0.5, 1_000_000L, 3.0);
+		panel.applyScanBars(true, 5_000_000L, 0.5, 1_000_000L, 3.0, 0, 0);
 		assertEquals(Long.valueOf(250_000L), panel.selectedMinProfit());
 		assertEquals(Double.valueOf(5.0), panel.selectedMinRoi());
 	}
@@ -244,7 +310,7 @@ public class FlipsPanelRenderTest {
 		IntConsumer noopItem = item -> {
 		};
 		FlipsPanel panel = new FlipsPanel(noop, noop, noop, noop, noop, stubIcons(), noopItem, noopArchive, noopArchive, noopArchive);
-		panel.applySavedScanBars(0L, 0.0);
+		panel.applySavedScanBars("value", 0L, 0.0);
 
 		ScanRequest request = panel.scanRequest();
 		assertEquals(panel.selectedScan(), request.getScanType());
@@ -1085,8 +1151,8 @@ public class FlipsPanelRenderTest {
 	@Test
 	public void aSavedProfitBarThatIsNoLongerAPresetIsKept() {
 		FlipsPanel panel = newPanel();
-		panel.applySavedScanBars(5_000_000L, -1);
-		panel.applyScanBars(true, 250_000L, 1.0, 250_000L, 1.0);
+		panel.applySavedScanBars("value", 5_000_000L, -1);
+		panel.applyScanBars(true, 250_000L, 1.0, 250_000L, 1.0, 0, 0);
 		assertEquals(Long.valueOf(5_000_000L), panel.selectedMinProfit());
 	}
 

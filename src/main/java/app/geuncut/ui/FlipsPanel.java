@@ -15,7 +15,9 @@ import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +25,7 @@ import java.util.Objects;
 import java.util.TreeSet;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
+import java.util.function.UnaryOperator;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -161,8 +164,9 @@ public class FlipsPanel extends PluginPanel {
 	private final FlatSelect minRoiPicker = new FlatSelect(
 			prepend("Default margin bar", MIN_ROI_PRESET_LABELS),
 			prepend("", MIN_ROI_PRESET_VALUES), 0);
-	private boolean minProfitTouched;
-	private boolean minRoiTouched;
+	/** The bars picked in this panel, by scan. */
+	private final Map<String, String> pickedMinProfit = new HashMap<>();
+	private final Map<String, String> pickedMinRoi = new HashMap<>();
 	private final FlatSelect accountPicker = new FlatSelect(
 			new String[] { "All items", "Members", "Free-to-play" },
 			new String[] { "all", "members", "f2p" }, 0);
@@ -264,8 +268,8 @@ public class FlipsPanel extends PluginPanel {
 			}
 		});
 		scanPicker.setOnChange(() -> {
-			// A saved bar belongs to the scan being left; the answer brings the new scan's own.
-			setScanBars(false, null, null, null, null);
+			// Bring back the new scan's own bars; the answer adds the ones saved to the account.
+			setScanBars(false, null, null, null, null, 0, 0);
 			syncRiskVisible();
 			syncSettingsSummary();
 			onRefresh.run();
@@ -279,12 +283,12 @@ public class FlipsPanel extends PluginPanel {
 			onRefresh.run();
 		});
 		minProfitPicker.setOnChange(() -> {
-			minProfitTouched = true;
+			pickedMinProfit.put(selectedScan(), minProfitPicker.selectedValue());
 			onScanBarsChange.run();
 			onRefresh.run();
 		});
 		minRoiPicker.setOnChange(() -> {
-			minRoiTouched = true;
+			pickedMinRoi.put(selectedScan(), minRoiPicker.selectedValue());
 			onScanBarsChange.run();
 			onRefresh.run();
 		});
@@ -684,71 +688,71 @@ public class FlipsPanel extends PluginPanel {
 				.build();
 	}
 
-	public void applySavedScanBars(long minProfit, double minRoi) {
-		minProfitTouched = minProfit >= 0;
-		minRoiTouched = minRoi >= 0;
-		if (minProfitTouched) {
-			selectBar(minProfitPicker, Long.toString(minProfit),
-					barGp(minProfit) + " only", MIN_PROFIT_PRESET_LABELS, MIN_PROFIT_PRESET_VALUES,
-					"Default profit bar");
+	/** A bar below zero was never picked. */
+	public void applySavedScanBars(String scan, long minProfit, double minRoi) {
+		if (minProfit >= 0) {
+			pickedMinProfit.put(scan, Long.toString(minProfit));
 		}
-		if (minRoiTouched) {
-			selectBar(minRoiPicker, trimNum(minRoi), trimNum(minRoi) + "%+",
-					MIN_ROI_PRESET_LABELS, MIN_ROI_PRESET_VALUES, "Default margin bar");
+		if (minRoi >= 0) {
+			pickedMinRoi.put(scan, trimNum(minRoi));
 		}
+		setScanBars(false, null, null, null, null, 0, 0);
 	}
 
-	private static void selectBar(FlatSelect picker, String value, String customLabel,
-			String[] presetLabels, String[] presetValues, String defaultLabel) {
-		String[] labels = prepend(defaultLabel, presetLabels);
-		String[] values = prepend("", presetValues);
-		if (indexOf(values, value) < 0) {
-			labels = prepend(customLabel, labels);
-			values = prepend(value, values);
-		}
-		picker.setOptions(labels, values, value);
-	}
-
-	/** The bars saved on the website are for Standard only; the other scans start from their own. */
+	/**
+	 * Each scan keeps its own bars, as on the website, where the ones saved to the account are for Standard only.
+	 * A scan raises anything under its lowest bar to it, so lower presets are not offered.
+	 */
 	public void applyScanBars(boolean linked, Long myMinProfit, Double myMinRoi,
-			Long profitFloor, Double roiFloor) {
-		if (setScanBars(linked && "standard".equals(selectedScan()), myMinProfit, myMinRoi, profitFloor, roiFloor)) {
+			Long profitFloor, Double roiFloor, long profitLowest, double roiLowest) {
+		if (setScanBars(linked && "standard".equals(selectedScan()), myMinProfit, myMinRoi, profitFloor, roiFloor,
+				profitLowest, roiLowest)) {
 			onRefresh.run();
 		}
 	}
 
-	private boolean setScanBars(boolean saved, Long myMinProfit, Double myMinRoi, Long profitFloor, Double roiFloor) {
-		boolean changed = applyBar(minProfitPicker, minProfitTouched,
+	private boolean setScanBars(boolean saved, Long myMinProfit, Double myMinRoi, Long profitFloor, Double roiFloor,
+			double profitLowest, double roiLowest) {
+		boolean changed = applyBar(minProfitPicker, pickedMinProfit.get(selectedScan()),
+				value -> shortGp(Long.parseLong(value)).replace(".0", "") + "+",
 				saved && myMinProfit != null && myMinProfit >= 0,
 				myMinProfit == null ? "" : "My profit bar (" + barGp(myMinProfit) + ")",
 				myMinProfit == null ? "" : Long.toString(myMinProfit),
-				profitFloor == null ? "Default profit bar" : "Default (" + barGp(profitFloor) + ")",
-				MIN_PROFIT_PRESET_LABELS, MIN_PROFIT_PRESET_VALUES);
-		changed |= applyBar(minRoiPicker, minRoiTouched,
+				"Default profit bar", profitFloor == null ? null : barGp(profitFloor),
+				MIN_PROFIT_PRESET_LABELS, MIN_PROFIT_PRESET_VALUES, profitLowest);
+		changed |= applyBar(minRoiPicker, pickedMinRoi.get(selectedScan()),
+				value -> value + "%+",
 				saved && myMinRoi != null && myMinRoi >= 0,
 				myMinRoi == null ? "" : "My margin bar (" + trimNum(myMinRoi) + "%)",
 				myMinRoi == null ? "" : trimNum(myMinRoi),
-				roiFloor == null ? "Default margin bar" : "Default (" + trimNum(roiFloor) + "%)",
-				MIN_ROI_PRESET_LABELS, MIN_ROI_PRESET_VALUES);
+				"Default margin bar", roiFloor == null ? null : trimNum(roiFloor) + "%",
+				MIN_ROI_PRESET_LABELS, MIN_ROI_PRESET_VALUES, roiLowest);
 		return changed;
 	}
 
-	private static boolean applyBar(FlatSelect picker, boolean touched, boolean mine,
-			String mineLabel, String mineValue, String defaultLabel,
-			String[] presetLabels, String[] presetValues) {
-		String[] labels = prepend(defaultLabel, presetLabels);
-		String[] values = prepend("", presetValues);
+	private static boolean applyBar(FlatSelect picker, String picked, UnaryOperator<String> pickedLabel,
+			boolean mine, String mineLabel, String mineValue, String defaultLabel, String floor,
+			String[] presetLabels, String[] presetValues, double lowest) {
+		int from = 0;
+		while (from < presetValues.length && Double.parseDouble(presetValues[from]) < lowest) {
+			from++;
+		}
+		// With a bar picked, the floor the server reports is that bar and not the default.
+		boolean onDefault = picked == null || picked.isEmpty();
+		String[] labels = prepend(floor == null || !onDefault ? defaultLabel : "Default (" + floor + ")",
+				Arrays.copyOfRange(presetLabels, from, presetLabels.length));
+		String[] values = prepend("", Arrays.copyOfRange(presetValues, from, presetValues.length));
 		if (mine && indexOf(values, mineValue) < 0) {
 			labels = prepend(mineLabel, labels);
 			values = prepend(mineValue, values);
 		}
-		String previous = picker.selectedValue();
-		if (touched && indexOf(values, previous) < 0) {
-			labels = prepend(picker.selectedLabel(), labels);
-			values = prepend(previous, values);
+		if (picked != null && indexOf(values, picked) < 0) {
+			int preset = indexOf(presetValues, picked);
+			labels = prepend(preset < 0 ? pickedLabel.apply(picked) : presetLabels[preset], labels);
+			values = prepend(picked, values);
 		}
-		String desired = touched ? previous : (mine ? mineValue : "");
-		picker.setOptions(labels, values, desired);
+		String previous = picker.selectedValue();
+		picker.setOptions(labels, values, picked != null ? picked : (mine ? mineValue : ""));
 		picker.setToolTipText(mine
 				? "My bar is the value saved in your website settings - edit it on the Flip Finder page"
 				: null);
@@ -1284,7 +1288,7 @@ public class FlipsPanel extends PluginPanel {
 		pickers.add(Box.createVerticalStrut(7));
 		pickers.add(withHelp(minProfitPicker,
 				"The smallest total profit a flip has to make, after tax, to be listed. "
-						+ "Default leaves each scan on the bar it was built around."));
+						+ "Each scan keeps its own; Default is the bar that scan was built around."));
 		pickers.add(Box.createVerticalStrut(7));
 		pickers.add(withHelp(minRoiPicker,
 				"The same filter by percentage: the after-tax return on your buy price. "
