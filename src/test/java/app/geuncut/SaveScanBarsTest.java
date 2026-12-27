@@ -12,8 +12,8 @@ public class SaveScanBarsTest {
 	private void saves(String scan, String profitKey, String roiKey) throws Exception {
 		FlipsPanel panel = mock(FlipsPanel.class);
 		when(panel.selectedScan()).thenReturn(scan);
-		when(panel.selectedMinProfit()).thenReturn(1_000_000L);
-		when(panel.selectedMinRoi()).thenReturn(null);
+		when(panel.pickedMinProfit()).thenReturn(1_000_000L);
+		when(panel.pickedMinRoi()).thenReturn(null);
 		ConfigManager store = mock(ConfigManager.class);
 		GeUncutPlugin plugin = new GeUncutPlugin();
 		put(plugin, "panel", panel);

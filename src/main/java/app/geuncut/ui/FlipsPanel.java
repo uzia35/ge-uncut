@@ -678,6 +678,17 @@ public class FlipsPanel extends PluginPanel {
 		return value.isEmpty() ? null : Double.valueOf(value);
 	}
 
+	/** The profit bar picked here for this scan; null on Default and for one that came from the website account. */
+	public Long pickedMinProfit() {
+		String value = pickedMinProfit.getOrDefault(selectedScan(), "");
+		return value.isEmpty() ? null : Long.valueOf(value);
+	}
+
+	public Double pickedMinRoi() {
+		String value = pickedMinRoi.getOrDefault(selectedScan(), "");
+		return value.isEmpty() ? null : Double.valueOf(value);
+	}
+
 	public ScanRequest scanRequest() {
 		return ScanRequest.builder()
 				.scanType(selectedScan())
@@ -747,8 +758,10 @@ public class FlipsPanel extends PluginPanel {
 			values = prepend(mineValue, values);
 		}
 		if (picked != null && indexOf(values, picked) < 0) {
-			int preset = indexOf(presetValues, picked);
-			labels = prepend(preset < 0 ? pickedLabel.apply(picked) : presetLabels[preset], labels);
+			// A pick under the scan's lowest bar is raised to it, so name the bar in force.
+			String inForce = Double.parseDouble(picked) < lowest ? trimNum(lowest) : picked;
+			int preset = indexOf(presetValues, inForce);
+			labels = prepend(preset < 0 ? pickedLabel.apply(inForce) : presetLabels[preset], labels);
 			values = prepend(picked, values);
 		}
 		String previous = picker.selectedValue();
@@ -1288,7 +1301,7 @@ public class FlipsPanel extends PluginPanel {
 		pickers.add(Box.createVerticalStrut(7));
 		pickers.add(withHelp(minProfitPicker,
 				"The smallest total profit a flip has to make, after tax, to be listed. "
-						+ "Each scan keeps its own; Default is the bar that scan was built around."));
+						+ "Each scan keeps its own. Default is that scan's usual bar, or on Standard the one saved to your account."));
 		pickers.add(Box.createVerticalStrut(7));
 		pickers.add(withHelp(minRoiPicker,
 				"The same filter by percentage: the after-tax return on your buy price. "

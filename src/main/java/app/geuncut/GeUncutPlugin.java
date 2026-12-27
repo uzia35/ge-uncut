@@ -809,8 +809,8 @@ public class GeUncutPlugin extends Plugin {
 	}
 
 	private void saveScanBars() {
-		Long profit = panel.selectedMinProfit();
-		Double roi = panel.selectedMinRoi();
+		Long profit = panel.pickedMinProfit();
+		Double roi = panel.pickedMinRoi();
 		String profitKey = "minProfit";
 		String roiKey = "minRoi";
 		if ("swing".equals(panel.selectedScan())) {

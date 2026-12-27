@@ -250,6 +250,31 @@ public class FlipsPanelRenderTest {
 	}
 
 	@Test
+	public void aBarFromTheWebsiteAccountIsNotSavedAsAPick() throws ReflectiveOperationException {
+		FlipsPanel panel = newPanel();
+		pickScan(panel, 0);
+		panel.applyScanBars(true, 250_000L, 1.0, 250_000L, 1.0, 0, 0);
+		pickBar(panel, "minRoiPicker", "3%+");
+		assertEquals(Double.valueOf(3), panel.pickedMinRoi());
+		assertEquals(Long.valueOf(250_000L), panel.selectedMinProfit());
+		assertNull(panel.pickedMinProfit());
+		pickBar(panel, "minRoiPicker", "Default (1%)");
+		assertNull(panel.pickedMinRoi());
+	}
+
+	@Test
+	public void aPickUnderTheLowestBarNamesTheBarInForce() throws ReflectiveOperationException {
+		FlipsPanel panel = newPanel();
+		pickBar(panel, "minProfitPicker", "Any profit");
+		pickBar(panel, "minRoiPicker", "1%+");
+		panel.applyScanBars(false, null, null, 20_000L, 3.0, 20_000, 3);
+		assertEquals("20k+", picker(panel, "minProfitPicker").selectedLabel());
+		assertEquals("3%+", picker(panel, "minRoiPicker").selectedLabel());
+		panel.applyScanBars(false, null, null, 20_000L, 1.2, 20_000, 0.5);
+		assertEquals("1%+", picker(panel, "minRoiPicker").selectedLabel());
+	}
+
+	@Test
 	public void savedBarsComeBackOnTheScanTheyWerePickedFor() throws ReflectiveOperationException {
 		FlipsPanel panel = newPanel();
 		panel.applySavedScanBars("standard", 5_000_000L, 2.5);
