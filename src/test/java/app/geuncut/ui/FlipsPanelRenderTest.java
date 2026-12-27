@@ -186,6 +186,7 @@ public class FlipsPanelRenderTest {
 		// capital already works. This is the logged-in half of matching the website.
 		int[] saves = { 0 };
 		panel.setOnScanBarsChange(() -> saves[0]++);
+		pickScan(panel, 0);
 		panel.applyScanBars(true, 750_000L, 1.5, 1_000_000L, 3.0);
 		assertNotNull(findLabel(panel, "My profit bar (750k gp)"));
 		assertNotNull(findLabel(panel, "My margin bar (1.5%)"));
@@ -193,6 +194,25 @@ public class FlipsPanelRenderTest {
 		assertEquals(Double.valueOf(1.5), panel.selectedMinRoi());
 		assertEquals("hydrating from the server must not echo back as a save", 0, saves[0]);
 		write(paint(panel), "panel-scan-bars-linked.png");
+	}
+
+	@Test
+	public void theWebsitesSavedBarsApplyToStandardOnly() throws ReflectiveOperationException {
+		FlipsPanel panel = newPanel();
+		for (int scan : new int[] { 0, 1, 0, 2 }) {
+			pickScan(panel, scan);
+			panel.applyScanBars(true, 250_000L, 1.0, 0L, 0.0);
+			assertEquals(scan == 0 ? Long.valueOf(250_000L) : null, panel.selectedMinProfit());
+			assertEquals(scan == 0 ? Double.valueOf(1.0) : null, panel.selectedMinRoi());
+		}
+	}
+
+	private static void pickScan(FlipsPanel panel, int index) throws ReflectiveOperationException {
+		java.lang.reflect.Field field = FlipsPanel.class.getDeclaredField("scanPicker");
+		field.setAccessible(true);
+		java.lang.reflect.Method select = FlatSelect.class.getDeclaredMethod("select", int.class);
+		select.setAccessible(true);
+		select.invoke(field.get(panel), index);
 	}
 
 	@Test
@@ -246,23 +266,18 @@ public class FlipsPanelRenderTest {
 		Component riskRow = (Component) rowField.get(panel);
 		assertTrue(riskRow.isVisible());
 
-		java.lang.reflect.Field pickerField = FlipsPanel.class.getDeclaredField("scanPicker");
-		pickerField.setAccessible(true);
-		Object scanPicker = pickerField.get(panel);
-		java.lang.reflect.Method select = FlatSelect.class.getDeclaredMethod("select", int.class);
-		select.setAccessible(true);
-		select.invoke(scanPicker, 0);
+		pickScan(panel, 0);
 
 		assertEquals("standard", panel.selectedScan());
 		assertTrue(!riskRow.isVisible());
 		// Still sent: the server needs it to apply Standard's fixed rule to signed-out players.
 		assertEquals(panel.selectedRisk(), panel.scanRequest().getRisk());
 
-		select.invoke(scanPicker, 1);
+		pickScan(panel, 1);
 		assertEquals("swing", panel.selectedScan());
 		assertTrue(!riskRow.isVisible());
 
-		select.invoke(scanPicker, 2);
+		pickScan(panel, 2);
 		assertEquals("value", panel.selectedScan());
 		assertTrue(riskRow.isVisible());
 	}

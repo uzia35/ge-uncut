@@ -707,16 +707,18 @@ public class FlipsPanel extends PluginPanel {
 		picker.setOptions(labels, values, value);
 	}
 
+	/** The bars saved on the website are for Standard only; the other scans start from their own. */
 	public void applyScanBars(boolean linked, Long myMinProfit, Double myMinRoi,
 			Long profitFloor, Double roiFloor) {
+		boolean saved = linked && "standard".equals(selectedScan());
 		boolean refresh = applyBar(minProfitPicker, minProfitTouched,
-				linked && myMinProfit != null && myMinProfit >= 0,
+				saved && myMinProfit != null && myMinProfit >= 0,
 				myMinProfit == null ? "" : "My profit bar (" + barGp(myMinProfit) + ")",
 				myMinProfit == null ? "" : Long.toString(myMinProfit),
 				profitFloor == null ? "Default profit bar" : "Default (" + barGp(profitFloor) + ")",
 				MIN_PROFIT_PRESET_LABELS, MIN_PROFIT_PRESET_VALUES);
 		refresh |= applyBar(minRoiPicker, minRoiTouched,
-				linked && myMinRoi != null && myMinRoi >= 0,
+				saved && myMinRoi != null && myMinRoi >= 0,
 				myMinRoi == null ? "" : "My margin bar (" + trimNum(myMinRoi) + "%)",
 				myMinRoi == null ? "" : trimNum(myMinRoi),
 				roiFloor == null ? "Default margin bar" : "Default (" + trimNum(roiFloor) + "%)",
