@@ -23,6 +23,7 @@ import app.geuncut.api.impl.HttpGeUncutApi;
 import app.geuncut.config.GeUncutConfig;
 import app.geuncut.dto.GeOffer;
 import app.geuncut.dto.ItemPrice;
+import app.geuncut.dto.ScanRequest;
 import app.geuncut.tracker.ItemSinkTracker;
 import app.geuncut.tracker.OfferAutofill;
 import app.geuncut.tracker.PriceHint;
@@ -318,7 +319,9 @@ public class GeUncutPlugin extends Plugin {
 		panel.setOnOpenNews(this::openNews);
 		panel.applyOfferSettings(config.autoFillOffers(), config.offerAdjustPercent());
 		panel.setOnOfferSettingsChange(this::saveOfferSettings);
-		panel.applySavedScanBars(config.minProfit(), config.minRoi());
+		panel.applySavedScanBars("standard", config.minProfit(), config.minRoi());
+		panel.applySavedScanBars("swing", config.swingMinProfit(), config.swingMinRoi());
+		panel.applySavedScanBars("value", config.highVolumeMinProfit(), config.highVolumeMinRoi());
 		panel.setOnScanBarsChange(this::saveScanBars);
 		navButton = NavigationButton.builder()
 				.tooltip("GE Uncut")
@@ -806,10 +809,19 @@ public class GeUncutPlugin extends Plugin {
 	}
 
 	private void saveScanBars() {
-		Long profit = panel.selectedMinProfit();
-		Double roi = panel.selectedMinRoi();
-		configManager.setConfiguration(GeUncutConfig.GROUP, "minProfit", profit == null ? -1L : profit);
-		configManager.setConfiguration(GeUncutConfig.GROUP, "minRoi", roi == null ? -1.0 : roi);
+		Long profit = panel.pickedMinProfit();
+		Double roi = panel.pickedMinRoi();
+		String profitKey = "minProfit";
+		String roiKey = "minRoi";
+		if ("swing".equals(panel.selectedScan())) {
+			profitKey = "swingMinProfit";
+			roiKey = "swingMinRoi";
+		} else if ("value".equals(panel.selectedScan())) {
+			profitKey = "highVolumeMinProfit";
+			roiKey = "highVolumeMinRoi";
+		}
+		configManager.setConfiguration(GeUncutConfig.GROUP, profitKey, profit == null ? -1L : profit);
+		configManager.setConfiguration(GeUncutConfig.GROUP, roiKey, roi == null ? -1.0 : roi);
 	}
 
 	private boolean linked() {
@@ -833,20 +845,24 @@ public class GeUncutPlugin extends Plugin {
 		SwingUtilities.invokeLater(() -> target.showStatus("Scanning..."));
 		refreshPositions();
 		refreshMovers();
-		flips.fetch(target.scanRequest(),
+		// Every change to the settings asks again, so an answer to other settings is out of date: drop it.
+		ScanRequest asked = target.scanRequest();
+		flips.fetch(asked,
 				response -> {
 					SwingUtilities.invokeLater(() -> {
-					if (target != panel) {
+					if (target != panel || !asked.equals(target.scanRequest())) {
 						return;
 					}
-					target.applyCapital(linked, response.getMyCapital(), response.getMaxPositionCost());
+					target.applyCapital(linked, response.getMyCapital(), response.getMaxPositionCost(),
+							response.getFlipsAtOnce());
 					target.applyScanBars(linked, response.getMyMinProfit(), response.getMyMinRoi(),
-							response.getMinProfitFloor(), response.getMinRoiFloor());
+							response.getMinProfitFloor(), response.getMinRoiFloor(),
+							response.getMinProfitLowest(), response.getMinRoiLowest());
 					target.showFlips(response.getFlips(), linked);
 					});
 				},
 				failure -> SwingUtilities.invokeLater(() -> {
-					if (target != panel) {
+					if (target != panel || !asked.equals(target.scanRequest())) {
 						return;
 					}
 					if (failure.isUnauthorized()) {

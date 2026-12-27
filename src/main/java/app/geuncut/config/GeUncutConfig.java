@@ -27,12 +27,12 @@ public interface GeUncutConfig extends Config {
 		return 2;
 	}
 
-	@ConfigItem(keyName = "minProfit", name = "Minimum profit", description = "Set from the Finder panel", hidden = true, position = 5)
+	@ConfigItem(keyName = "minProfit", name = "Standard minimum profit", description = "Set from the Finder panel", hidden = true, position = 5)
 	default long minProfit() {
 		return -1;
 	}
 
-	@ConfigItem(keyName = "minRoi", name = "Minimum margin", description = "Set from the Finder panel", hidden = true, position = 6)
+	@ConfigItem(keyName = "minRoi", name = "Standard minimum margin", description = "Set from the Finder panel", hidden = true, position = 6)
 	default double minRoi() {
 		return -1;
 	}
@@ -46,5 +46,25 @@ public interface GeUncutConfig extends Config {
 	@ConfigItem(keyName = "showItemChart", name = "Show GE item details", description = "Shows the GE item details popup with prices, volume and an expandable chart. Turn off to hide the entire popup", position = 8)
 	default boolean showItemChart() {
 		return true;
+	}
+
+	@ConfigItem(keyName = "swingMinProfit", name = "Swing minimum profit", description = "Set from the Finder panel", hidden = true, position = 9)
+	default long swingMinProfit() {
+		return -1;
+	}
+
+	@ConfigItem(keyName = "swingMinRoi", name = "Swing minimum margin", description = "Set from the Finder panel", hidden = true, position = 10)
+	default double swingMinRoi() {
+		return -1;
+	}
+
+	@ConfigItem(keyName = "highVolumeMinProfit", name = "High Volume minimum profit", description = "Set from the Finder panel", hidden = true, position = 11)
+	default long highVolumeMinProfit() {
+		return -1;
+	}
+
+	@ConfigItem(keyName = "highVolumeMinRoi", name = "High Volume minimum margin", description = "Set from the Finder panel", hidden = true, position = 12)
+	default double highVolumeMinRoi() {
+		return -1;
 	}
 }

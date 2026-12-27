@@ -71,7 +71,9 @@ public class HttpGeUncutApiTest {
 		server.enqueue(new MockResponse().setBody(
 				"{\"flips\":[{\"item_id\":20997,\"name\":\"Twisted bow\",\"buy_price\":1480000000,"
 						+ "\"target_sell_price\":1560000000,\"quantity\":1,\"total_profit\":48000000,"
-						+ "\"roi_per_day\":1.2,\"strategy\":\"standard\"}]}"));
+						+ "\"roi_per_day\":1.2,\"strategy\":\"standard\"}],"
+						+ "\"min_profit_lowest\":20000,\"min_roi_lowest\":1.2,"
+						+ "\"max_position_cost\":6250000,\"flips_at_once\":8}"));
 
 		AtomicReference<FlipsResponse> received = new AtomicReference<>();
 		CountDownLatch done = new CountDownLatch(1);
@@ -81,6 +83,10 @@ public class HttpGeUncutApiTest {
 		}, error -> done.countDown());
 
 		assertTrue(done.await(2, TimeUnit.SECONDS));
+		assertEquals(Long.valueOf(6_250_000L), received.get().getMaxPositionCost());
+		assertEquals(20_000L, received.get().getMinProfitLowest());
+		assertEquals(1.2, received.get().getMinRoiLowest(), 0);
+		assertEquals(8, received.get().getFlipsAtOnce());
 		Flip flip = received.get().getFlips().get(0);
 		assertEquals(20997, flip.getItemId());
 		assertEquals("Twisted bow", flip.getName());
@@ -179,12 +185,12 @@ public class HttpGeUncutApiTest {
 		server.enqueue(new MockResponse().setBody("{\"flips\":[]}"));
 
 		CountDownLatch done = new CountDownLatch(1);
-		api.fetchFlips(ScanRequest.builder().scanType("fast").minProfit(0L).minRoi(0.0).build(),
+		api.fetchFlips(ScanRequest.builder().scanType("swing").minProfit(0L).minRoi(0.0).build(),
 				response -> done.countDown(), failure -> done.countDown());
 
 		assertTrue(done.await(2, TimeUnit.SECONDS));
 		assertEquals("Any profit and Any margin are real choices, not an absent parameter",
-				"/api/plugin/flips?scan_type=fast&min_profit=0&min_roi=0",
+				"/api/plugin/flips?scan_type=swing&min_profit=0&min_roi=0",
 				server.takeRequest().getPath());
 	}
 

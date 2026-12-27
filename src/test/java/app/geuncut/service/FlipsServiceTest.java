@@ -54,7 +54,9 @@ public class FlipsServiceTest {
 		api.flipsResponse = FlipsResponse.builder()
 				.myMinProfit(250_000L).myMinRoi(1.5)
 				.minProfitFloor(1_000_000L).minRoiFloor(3.0)
+				.minProfitLowest(20_000L).minRoiLowest(1.2)
 				.maxPositionCost(10_000_000L)
+				.flipsAtOnce(8)
 				.build();
 
 		List<FlipsResponse> received = new ArrayList<>();
@@ -68,6 +70,9 @@ public class FlipsServiceTest {
 		assertEquals(Long.valueOf(1_000_000L), response.getMinProfitFloor());
 		assertEquals(Double.valueOf(3.0), response.getMinRoiFloor());
 		assertEquals(Long.valueOf(10_000_000L), response.getMaxPositionCost());
+		assertEquals(20_000L, response.getMinProfitLowest());
+		assertEquals(1.2, response.getMinRoiLowest(), 0);
+		assertEquals(8, response.getFlipsAtOnce());
 		assertNull(response.getMyCapital());
 	}
 
@@ -76,7 +81,7 @@ public class FlipsServiceTest {
 		MockGeUncutApi api = new MockGeUncutApi();
 		api.flipsResponse = FlipsResponse.builder().build();
 		ScanRequest request = ScanRequest.builder()
-				.scanType("fast").risk("aggressive").capital(50_000_000L)
+				.scanType("swing").risk("aggressive").capital(50_000_000L)
 				.minProfit(0L).minRoi(0.0).build();
 
 		new FlipsServiceImpl(api).fetch(request, response -> {

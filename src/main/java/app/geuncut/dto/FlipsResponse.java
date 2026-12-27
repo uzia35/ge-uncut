@@ -26,7 +26,18 @@ public class FlipsResponse {
 	@SerializedName("min_roi_floor")
 	private final Double minRoiFloor;
 
+	/** The lowest bars this scan accepts; it raises anything lower to them. */
+	@SerializedName("min_profit_lowest")
+	private final long minProfitLowest;
+
+	@SerializedName("min_roi_lowest")
+	private final double minRoiLowest;
+
 	/** The most gold this scan puts in one flip; null when it has no limit. */
 	@SerializedName("max_position_cost")
 	private final Long maxPositionCost;
+
+	/** How many flips this scan splits the capital over; 1 when each flip is sized to all of it. */
+	@SerializedName("flips_at_once")
+	private final int flipsAtOnce;
 }
