@@ -264,6 +264,8 @@ public class FlipsPanel extends PluginPanel {
 			}
 		});
 		scanPicker.setOnChange(() -> {
+			// A saved bar belongs to the scan being left; the answer brings the new scan's own.
+			setScanBars(false, null, null, null, null);
 			syncRiskVisible();
 			syncSettingsSummary();
 			onRefresh.run();
@@ -646,7 +648,7 @@ public class FlipsPanel extends PluginPanel {
 		capitalPicker.setOptions(labels, values, capital == null ? "" : Long.toString(Math.min(capital, limit)));
 		syncSettingsSummary();
 		capitalPicker.setToolTipText(flipsAtOnce > 1
-				? scanPicker.selectedLabel() + " splits your gold over " + flipsAtOnce + " flips. More than "
+				? scanPicker.selectedLabel() + " plans " + flipsAtOnce + " flips at once. More than "
 						+ capitalLabel(limit) + " gives the same list."
 				: limit < Long.MAX_VALUE
 				? scanPicker.selectedLabel() + " puts up to " + capitalLabel(limit)
@@ -710,22 +712,25 @@ public class FlipsPanel extends PluginPanel {
 	/** The bars saved on the website are for Standard only; the other scans start from their own. */
 	public void applyScanBars(boolean linked, Long myMinProfit, Double myMinRoi,
 			Long profitFloor, Double roiFloor) {
-		boolean saved = linked && "standard".equals(selectedScan());
-		boolean refresh = applyBar(minProfitPicker, minProfitTouched,
+		if (setScanBars(linked && "standard".equals(selectedScan()), myMinProfit, myMinRoi, profitFloor, roiFloor)) {
+			onRefresh.run();
+		}
+	}
+
+	private boolean setScanBars(boolean saved, Long myMinProfit, Double myMinRoi, Long profitFloor, Double roiFloor) {
+		boolean changed = applyBar(minProfitPicker, minProfitTouched,
 				saved && myMinProfit != null && myMinProfit >= 0,
 				myMinProfit == null ? "" : "My profit bar (" + barGp(myMinProfit) + ")",
 				myMinProfit == null ? "" : Long.toString(myMinProfit),
 				profitFloor == null ? "Default profit bar" : "Default (" + barGp(profitFloor) + ")",
 				MIN_PROFIT_PRESET_LABELS, MIN_PROFIT_PRESET_VALUES);
-		refresh |= applyBar(minRoiPicker, minRoiTouched,
+		changed |= applyBar(minRoiPicker, minRoiTouched,
 				saved && myMinRoi != null && myMinRoi >= 0,
 				myMinRoi == null ? "" : "My margin bar (" + trimNum(myMinRoi) + "%)",
 				myMinRoi == null ? "" : trimNum(myMinRoi),
 				roiFloor == null ? "Default margin bar" : "Default (" + trimNum(roiFloor) + "%)",
 				MIN_ROI_PRESET_LABELS, MIN_ROI_PRESET_VALUES);
-		if (refresh) {
-			onRefresh.run();
-		}
+		return changed;
 	}
 
 	private static boolean applyBar(FlatSelect picker, boolean touched, boolean mine,
@@ -1262,7 +1267,8 @@ public class FlipsPanel extends PluginPanel {
 		pickers.setAlignmentX(Component.LEFT_ALIGNMENT);
 		pickers.add(withHelp(scanPicker,
 				"Which scan to run. Standard holds out for more profit per flip, Swing buys "
-						+ "the dips on items that keep moving up and down, High Volume stacks small margins on items that trade nonstop."));
+						+ "the dips on items that keep moving up and down and plans to finish within a day and a half, "
+						+ "High Volume stacks small margins on items that trade nonstop."));
 		pickers.add(Box.createVerticalStrut(7));
 		riskRow = withHelp(riskPicker,
 				"Conviction against coverage. Conservative shows fewer, stronger setups; "
@@ -1272,8 +1278,8 @@ public class FlipsPanel extends PluginPanel {
 		pickers.add(riskGap);
 		syncRiskVisible();
 		pickers.add(withHelp(capitalPicker,
-				"The gold each suggestion is sized to. Quantity, capital in and profit all scale "
-						+ "with it, capped by the item's buy limit. Swing splits it over several flips."));
+				"The gold each suggestion is sized to, capped by the item's buy limit. Swing plans 8 flips "
+						+ "at once, each at the largest size we test that fits: 250k, 1.25M or 6.25M."));
 		pickers.add(Box.createVerticalStrut(7));
 		pickers.add(withHelp(minProfitPicker,
 				"The smallest total profit a flip has to make, after tax, to be listed. "

@@ -23,6 +23,7 @@ import app.geuncut.api.impl.HttpGeUncutApi;
 import app.geuncut.config.GeUncutConfig;
 import app.geuncut.dto.GeOffer;
 import app.geuncut.dto.ItemPrice;
+import app.geuncut.dto.ScanRequest;
 import app.geuncut.tracker.ItemSinkTracker;
 import app.geuncut.tracker.OfferAutofill;
 import app.geuncut.tracker.PriceHint;
@@ -833,10 +834,12 @@ public class GeUncutPlugin extends Plugin {
 		SwingUtilities.invokeLater(() -> target.showStatus("Scanning..."));
 		refreshPositions();
 		refreshMovers();
-		flips.fetch(target.scanRequest(),
+		// Every change to the settings asks again, so an answer to an earlier request is out of date: drop it.
+		ScanRequest asked = target.scanRequest();
+		flips.fetch(asked,
 				response -> {
 					SwingUtilities.invokeLater(() -> {
-					if (target != panel) {
+					if (target != panel || !asked.equals(target.scanRequest())) {
 						return;
 					}
 					target.applyCapital(linked, response.getMyCapital(), response.getMaxPositionCost(),
@@ -847,7 +850,7 @@ public class GeUncutPlugin extends Plugin {
 					});
 				},
 				failure -> SwingUtilities.invokeLater(() -> {
-					if (target != panel) {
+					if (target != panel || !asked.equals(target.scanRequest())) {
 						return;
 					}
 					if (failure.isUnauthorized()) {

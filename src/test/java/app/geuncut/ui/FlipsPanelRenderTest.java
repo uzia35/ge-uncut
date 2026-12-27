@@ -201,6 +201,7 @@ public class FlipsPanelRenderTest {
 		FlipsPanel panel = newPanel();
 		for (int scan : new int[] { 0, 1, 0, 2 }) {
 			pickScan(panel, scan);
+			assertNull("the bar of the scan just left is not sent", panel.scanRequest().getMinProfit());
 			panel.applyScanBars(true, 250_000L, 1.0, 0L, 0.0);
 			assertEquals(scan == 0 ? Long.valueOf(250_000L) : null, panel.selectedMinProfit());
 			assertEquals(scan == 0 ? Double.valueOf(1.0) : null, panel.selectedMinRoi());
@@ -1045,9 +1046,11 @@ public class FlipsPanelRenderTest {
 	@Test
 	public void capitalStopsAtAllTheFlipsAScanSplitsItOver() throws ReflectiveOperationException {
 		FlipsPanel panel = newPanel();
+		pickScan(panel, 1);
 		panel.applyCapital(true, 100_000_000L, 6_250_000L, 8);
+		assertNotNull(findLabel(panel, "Swing · 50M"));
 		assertEquals(java.util.List.of("My capital (50M gp)", "1M gp", "10M gp", "50M gp"), capitalChoices(panel));
-		assertEquals("High Volume splits your gold over 8 flips. More than 50M gp gives the same list.",
+		assertEquals("Swing plans 8 flips at once. More than 50M gp gives the same list.",
 				capitalPicker(panel).getToolTipText());
 	}
 
